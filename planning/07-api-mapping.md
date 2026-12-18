@@ -1,6 +1,14 @@
 # API mapping
 
-Base origin: `API_BASE_URL` dart-define. Do not hardcode URL. Backend default origin `http://localhost:3000`; recovered Flutter dev fallback `192.168.10.111:3000`. Production value must be supplied by deployment.
+Base origin: `API_BASE_URL` dart-define. Android debug builds use the build host's routed private IPv4 on port 3000 for physical devices and `10.0.2.2:3000` for the emulator. An explicit origin overrides discovery. Rebuild after changing networks. Production requires a deployment HTTPS origin.
+
+For a physical device on the same LAN, confirm `http://PC_LAN_IP:3000/api/health` opens in the phone browser. The backend must listen on the LAN interface and the firewall must allow inbound port 3000 on the active network profile. To override the debug address:
+
+```powershell
+flutter run -d DEVICE_ID --dart-define=API_BASE_URL=http://192.168.10.111:3000
+```
+
+USB tethering and common virtual adapters are excluded from automatic host selection. If multiple LANs are connected, specify the router address explicitly. After installation, the app can use Wi-Fi independently of USB debugging.
 
 | Capability | Actual paths |
 |---|---|
@@ -16,3 +24,14 @@ Base origin: `API_BASE_URL` dart-define. Do not hardcode URL. Backend default or
 | Commerce | `/api/mobile/feed/store`, `/feed/shopping`, `/feed/pd-products`, product order routes; general shop/cart/order API unconfirmed |
 
 Canonical and legacy routes overlap. Compat-web mounts before canonical, so collision behavior requires integration test. Response envelopes vary; normalize only after sampling DTOs/contracts.
+
+## Farm feeding routes used by the user app
+
+All paths below are relative to `/api/mobile` and require a customer session.
+
+| Method | Path |
+|---|---|
+| GET, PUT | `/feed/farm-list` |
+| GET | `/feed/ingredients`, `/feed/store`, `/feed/today?farmId=…`, `/feed/section-formula?farmId=…&group=…` |
+| POST | `/feed/analyze`, `/feed/plan`, `/feed/section-formula`, `/feed/today`, `/feed/store/ledger` |
+| GET, POST | `/animals/:id/weight` |

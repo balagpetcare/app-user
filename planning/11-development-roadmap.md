@@ -11,3 +11,7 @@
 9. Release gates: API integration, security, localization, offline, crash monitoring, store QA.
 
 Phase 1 stops here. No Flutter production implementation started.
+
+## Farm feeding integration — 2026-12-17
+
+The user app now connects the feed library, current ration analysis, individual and section ration selection, stock ledger and daily feeding screens. Focused widget tests and responsive screenshot evidence are recorded in `reports/farm-flutter-visual`. Live staging API and database acceptance remain pending.
