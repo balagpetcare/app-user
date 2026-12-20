@@ -32,3 +32,7 @@ Backend envelope: success `{ "ok": true, "data": ... }`; error `{ "ok": false, "
 ## DTO inventory
 
 No generated DTO is approved for wire use yet. Auth, profile, farm, animal, booking, job, care record, notification, upload, capability and error field-level mappings require redacted fixtures from backend build matching the target staging service. Preserve unknown response fields; do not infer enums or action payloads. Validate server errors via `error.code` and retain `details` only in safe debug diagnostics.
+
+## Farm planning source review
+
+The farm site, section, profile, identifier and care schedule contracts were checked against source and covered by focused tests. Live authenticated DTO and database verification remains pending. See [API mapping](../07-api-mapping.md) and [progress](../cattle-profile-farm-planning-progress.md).

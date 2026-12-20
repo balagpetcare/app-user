@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>রেশন পাওয়া যায়নি</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.btn{min-height:48px;border-radius:12px;font:600 16px 'Noto Sans Bengali',sans-serif;border:2px solid #0B6B57;background:#fff;color:#0B6B57}
+.btn.p{background:#0B6B57;color:#fff;border:0}
+.it{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid #EEF2EF}
+.it input{width:24px;height:24px;accent-color:#0B6B57;flex:none}
+</style>
+</helmet>
+<div style="width:390px;height:800px;box-sizing:border-box;background:#F6F8F6;font-family:'Noto Sans Bengali',sans-serif;color:#17211D;display:flex;flex-direction:column">
+  <header style="padding:16px;background:#fff;border-bottom:1px solid #E3E9E5;display:flex;align-items:center;gap:8px">
+    <a href="#" aria-label="পেছনে" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;margin-left:-12px;color:#17211D"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-size:18px;line-height:26px;font-weight:700">আপনার রেশন</h1>
+  </header>
+  <main style="padding:16px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;gap:12px;align-items:center;padding:12px;background:#fff;border:1px solid #E3E9E5;border-radius:12px">
+      <div style="width:48px;height:48px;border-radius:24px;background:#D8F3E8;color:#0B6B57;display:flex;align-items:center;justify-content:center;flex:none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c0-2 2-4 5-4h6l3 2v5c0 2-1 3-3 3v4h-3v-4h-4v4H5v-5c-1-1-1-3-1-5z"/><path d="M7 5L6 2M15 5l1-3"/></svg></div>
+      <div style="display:flex;flex-direction:column"><b style="font-size:16px;line-height:24px;font-weight:600">টেস্ট গাভী ১</b><span style="font-size:14px;line-height:20px;color:#5D6B65">দুধেল · ৪২০ কেজি · দুধ ৮ লিটার</span></div>
+    </div>
+
+    <div style="display:flex;gap:12px;padding:16px;background:#FFF1D6;border-radius:12px;border:1px solid #F2D79B">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8A5A00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>
+      <div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:18px;line-height:26px;font-weight:600;color:#5A3A00">এই খাবার দিয়ে রেশন হচ্ছে না</h2><span style="font-size:14px;line-height:20px;color:#5A3A00">আপনার বাছাই করা খাবারে এই গাভীর চাহিদা মেটে না। নিচের খাবার যোগ করলে রেশন হবে।</span></div>
+    </div>
+
+    <section style="background:#fff;border:1px solid #E3E9E5;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px">
+      <h3 style="margin:0;font-size:16px;line-height:24px;font-weight:600">এগুলো যোগ করুন</h3>
+      <span style="font-size:14px;line-height:20px;color:#5D6B65">দাম আছে এমন খাবারই দেখানো হচ্ছে</span>
+      <label class="it"><input type="checkbox" checked><span style="flex:1;display:flex;flex-direction:column"><b style="font-size:16px;line-height:24px;font-weight:600">ধানের খড়</b><span style="font-size:14px;line-height:20px;color:#5D6B65">শুকনো আঁশ</span></span><b style="font-size:14px">৳ ৭/কেজি</b></label>
+      <label class="it"><input type="checkbox" checked><span style="flex:1;display:flex;flex-direction:column"><b style="font-size:16px;line-height:24px;font-weight:600">গমের ভুসি</b><span style="font-size:14px;line-height:20px;color:#5D6B65">দানাদার</span></span><b style="font-size:14px">৳ ৩২/কেজি</b></label>
+      <label class="it" style="border-bottom:0"><input type="checkbox"><span style="flex:1;display:flex;flex-direction:column"><b style="font-size:16px;line-height:24px;font-weight:600">সরিষার খৈল</b><span style="font-size:14px;line-height:20px;color:#5D6B65">প্রোটিন</span></span><b style="font-size:14px">৳ ৫২/কেজি</b></label>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <button class="btn p">ভাণ্ডারে যোগ করে আবার হিসাব করুন</button>
+      <button class="btn">অন্য খাবার বাছুন</button>
+    </div>
+    <p style="margin:0;font-size:12px;line-height:18px;color:#5D6B65">যোগ করা খাবার আপনার খামারের খাবারের তালিকায় সংরক্ষিত হয়, পরের রেশনেও কাজে লাগবে।</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

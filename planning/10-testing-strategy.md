@@ -9,3 +9,9 @@
 - Security: no token logs, secure storage, logout/revocation, certificate/deployment policy review.
 
 One runnable check required for non-trivial client logic: repository unit test or assert-based self-check. No production tests in Phase 1.
+
+## Farm planning verification
+
+Run Flutter widget and golden tests for the site, section, profile, operations and schedules at 320, 360, 393 and 720 dp in light and dark themes. Check Bengali at 1.3x and English at 1.0x. Use PD_CAPTURE_FARM=true to compare the saved screenshots. Run the backend typecheck and Vitest rules, access and audit tests. Live migration and authenticated staging checks remain necessary.
+
+See [progress](cattle-profile-farm-planning-progress.md) for results and environment gaps.

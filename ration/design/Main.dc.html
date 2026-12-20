@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>স্টাইল ও কম্পোনেন্ট</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.sw{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#5D6B65}
+.sw i{display:block;height:56px;border-radius:12px;border:1px solid #DDE4E0}
+.sw b{color:#17211D;font-size:14px;font-weight:600}
+</style>
+</helmet>
+<div style="width:960px;box-sizing:border-box;padding:40px;background:#F6F8F6;font-family:'Noto Sans Bengali',sans-serif;color:#17211D;display:flex;flex-direction:column;gap:32px">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <h1 style="margin:0;font-size:32px;line-height:40px;font-weight:700">রেশন — স্টাইল ও কম্পোনেন্ট</h1>
+    <p style="margin:0;font-size:16px;line-height:24px;color:#5D6B65">শান্ত ক্লিনিক্যাল সবুজ, কৃষকবান্ধব উষ্ণ নিরপেক্ষ রং। বড় লেখা, ৪৮ ডিপি বোতাম, রং ছাড়াও আইকন ও লেখা।</p>
+  </div>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0;font-size:18px;line-height:26px;font-weight:600">রং</h2>
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px">
+      <div class="sw"><i style="background:#0B6B57"></i><b>প্রাথমিক</b>#0B6B57</div>
+      <div class="sw"><i style="background:#D8F3E8"></i><b>প্রাথমিক হালকা</b>#D8F3E8</div>
+      <div class="sw"><i style="background:#F2A93B"></i><b>ফসল (অ্যাকসেন্ট)</b>#F2A93B</div>
+      <div class="sw"><i style="background:#17211D"></i><b>লেখা</b>#17211D</div>
+      <div class="sw"><i style="background:#5D6B65"></i><b>হালকা লেখা</b>#5D6B65</div>
+      <div class="sw"><i style="background:#18794E"></i><b>সফল</b>#18794E</div>
+      <div class="sw"><i style="background:#8A5A00"></i><b>সতর্কতা</b>#8A5A00</div>
+      <div class="sw"><i style="background:#B3261E"></i><b>ত্রুটি</b>#B3261E</div>
+      <div class="sw"><i style="background:#245B9E"></i><b>তথ্য</b>#245B9E</div>
+      <div class="sw"><i style="background:#F6F8F6"></i><b>ব্যাকগ্রাউন্ড</b>#F6F8F6</div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0;font-size:18px;line-height:26px;font-weight:600">লেখার মাপ (Noto Sans Bengali)</h2>
+    <div style="background:#fff;border-radius:12px;padding:20px 24px;display:flex;flex-direction:column;gap:10px;border:1px solid #E3E9E5">
+      <div style="font-size:32px;line-height:40px;font-weight:700">ডিসপ্লে ৩২ — আজকের খাবার</div>
+      <div style="font-size:24px;line-height:32px;font-weight:700">শিরোনাম ২৪ — আপনার রেশন</div>
+      <div style="font-size:18px;line-height:26px;font-weight:600">টাইটেল ১৮ — সুষম রেশন</div>
+      <div style="font-size:16px;line-height:24px">বডি ১৬ — গাভীকে দিনে তিনবেলা খাবার দিন। পড়ার মূল মাপ এটি।</div>
+      <div style="font-size:14px;line-height:20px;font-weight:500;color:#5D6B65">লেবেল ১৪ — মাসিক খরচ</div>
+      <div style="font-size:12px;line-height:18px;color:#5D6B65">ক্যাপশন ১২ — ওজন ৩ দিন আগে মাপা</div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0;font-size:18px;line-height:26px;font-weight:600">বোতাম ও চিপ</h2>
+    <div style="background:#fff;border-radius:12px;padding:20px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;border:1px solid #E3E9E5">
+      <button style="min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#0B6B57;color:#fff;font:600 16px 'Noto Sans Bengali',sans-serif">পরের ধাপ</button>
+      <button style="min-height:48px;padding:0 24px;border:2px solid #0B6B57;border-radius:12px;background:#fff;color:#0B6B57;font:600 16px 'Noto Sans Bengali',sans-serif">আগের ধাপ</button>
+      <button style="min-height:48px;padding:0 16px;border:0;background:transparent;color:#0B6B57;font:600 16px 'Noto Sans Bengali',sans-serif;text-decoration:underline">তালিকা বদলান</button>
+      <button disabled style="min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#E3E9E5;color:#5D6B65;font:600 16px 'Noto Sans Bengali',sans-serif">অপেক্ষা করুন</button>
+    </div>
+    <div style="background:#fff;border-radius:12px;padding:20px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;border:1px solid #E3E9E5">
+      <span style="display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border-radius:999px;background:#D8F3E8;color:#0B6B57;font:600 14px 'Noto Sans Bengali',sans-serif"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>নিজের আছে</span>
+      <span style="display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border-radius:999px;background:#E6EEF8;color:#245B9E;font:600 14px 'Noto Sans Bengali',sans-serif"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h3l2 12h10l2-9H7"/></svg>কিনব</span>
+      <span style="display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border-radius:999px;background:#FFF1D6;color:#8A5A00;font:600 14px 'Noto Sans Bengali',sans-serif"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>নতুন নিয়মে হিসাব দরকার</span>
+      <span style="display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border-radius:999px;background:#FBE4E2;color:#B3261E;font:600 14px 'Noto Sans Bengali',sans-serif"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>দানাদার বন্ধ — আর ৯ দিন</span>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0;font-size:18px;line-height:26px;font-weight:600">রেশনের ৩ স্তর — চিহ্ন</h2>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <div style="background:#fff;border-radius:12px;border:1px solid #E3E9E5;padding:16px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:4px;align-items:flex-end;height:20px"><i style="width:8px;height:8px;background:#0B6B57;border-radius:2px"></i><i style="width:8px;height:8px;background:#C9D6D0;border-radius:2px"></i><i style="width:8px;height:8px;background:#C9D6D0;border-radius:2px"></i></div><b style="font-size:18px;font-weight:600">নিম্ন পুষ্টি</b><span style="font-size:14px;color:#5D6B65">সাশ্রয়ী — কম খরচ</span></div>
+      <div style="background:#fff;border-radius:12px;border:2px solid #0B6B57;padding:16px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:4px;align-items:flex-end;height:20px"><i style="width:8px;height:8px;background:#0B6B57;border-radius:2px"></i><i style="width:8px;height:14px;background:#0B6B57;border-radius:2px"></i><i style="width:8px;height:8px;background:#C9D6D0;border-radius:2px"></i></div><b style="font-size:18px;font-weight:600">মধ্য পুষ্টি</b><span style="font-size:14px;color:#5D6B65">সুষম — বেছে নেওয়া</span></div>
+      <div style="background:#fff;border-radius:12px;border:1px solid #E3E9E5;padding:16px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:4px;align-items:flex-end;height:20px"><i style="width:8px;height:8px;background:#0B6B57;border-radius:2px"></i><i style="width:8px;height:14px;background:#0B6B57;border-radius:2px"></i><i style="width:8px;height:20px;background:#0B6B57;border-radius:2px"></i></div><b style="font-size:18px;font-weight:600">উচ্চ পুষ্টি</b><span style="font-size:14px;color:#5D6B65">উচ্চমান — বেশি খরচ</span></div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0;font-size:18px;line-height:26px;font-weight:600">অবস্থা: লোডিং, খালি, ত্রুটি, সেবা বন্ধ</h2>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+      <div style="background:#fff;border-radius:12px;border:1px solid #E3E9E5;padding:16px;display:flex;flex-direction:column;gap:10px"><div style="height:16px;width:60%;background:#E3E9E5;border-radius:6px"></div><div style="height:12px;width:90%;background:#EEF2EF;border-radius:6px"></div><div style="height:12px;width:75%;background:#EEF2EF;border-radius:6px"></div><span style="font-size:12px;line-height:18px;color:#5D6B65">লোড হচ্ছে (১ সেকেন্ডের বেশি লাগলে)</span></div>
+      <div style="background:#fff;border-radius:12px;border:1px solid #E3E9E5;padding:16px;display:flex;flex-direction:column;gap:8px"><b style="font-size:16px;font-weight:600">খামারের খাবারের তালিকা খালি</b><span style="font-size:14px;line-height:20px;color:#5D6B65">প্রথমে আপনার কাছে থাকা বা কেনা যায় এমন খাবার বেছে নিন।</span><button style="min-height:48px;border:0;border-radius:12px;background:#0B6B57;color:#fff;font:600 16px 'Noto Sans Bengali',sans-serif">খাবার বাছাই করুন</button></div>
+      <div style="background:#FBE4E2;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;border:1px solid #F0B8B4"><b style="font-size:16px;font-weight:600;color:#7A1912">হিসাব করা যায়নি</b><span style="font-size:14px;line-height:20px;color:#7A1912">নেট বা সার্ভারের সমস্যা। আপনার বাছাই করা খাবার মুছে যায়নি।</span><button style="min-height:48px;border:2px solid #B3261E;border-radius:12px;background:#fff;color:#B3261E;font:600 16px 'Noto Sans Bengali',sans-serif">আবার চেষ্টা করুন</button></div>
+      <div style="background:#E6EEF8;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;border:1px solid #B9CDE6"><b style="font-size:16px;font-weight:600;color:#173F6E">রেশন সেবা এখনো চালু হয়নি</b><span style="font-size:14px;line-height:20px;color:#173F6E">ডাক্তার যাচাই শেষ করলে এটি চালু হবে। এই সময়ে আপনার কিছু করার নেই।</span></div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":1600}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

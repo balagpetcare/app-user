@@ -1,5 +1,28 @@
 part of '../../main.dart';
 
+const _animalCategoryPhotoKeys = {
+  'dog',
+  'cat',
+  'rabbit',
+  'bird',
+  'reptile',
+  'other_pet',
+  'cow',
+  'goat',
+  'chicken',
+  'duck',
+};
+
+String _animalArtworkPath(String key) {
+  if (_animalCategoryPhotoKeys.contains(key)) {
+    return 'assets/images/animals/category_${key}_photo.webp';
+  }
+  if (key.startsWith('bird_')) {
+    return 'assets/images/animals/${key}_photo.webp';
+  }
+  return 'assets/images/animals/$key.png';
+}
+
 class EmergencyDoctorSearch extends StatefulWidget {
   const EmergencyDoctorSearch({
     super.key,
@@ -21,12 +44,16 @@ class _AnimalDiscoveryGrid extends StatelessWidget {
     required this.language,
     required this.onSelected,
     this.columns = 3,
+    this.imageHeight = 72,
+    this.showSelectionIcon = true,
   });
   final List<Map<String, dynamic>> animals;
   final String? selected;
   final AppLanguage language;
   final ValueChanged<Map<String, dynamic>>? onSelected;
   final int columns;
+  final double imageHeight;
+  final bool showSelectionIcon;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -92,14 +119,15 @@ class _AnimalDiscoveryGrid extends StatelessWidget {
                             alignment: Alignment.center,
                             children: [
                               SizedBox(
-                                height: 64,
+                                height: imageHeight,
                                 width: double.infinity,
                                 child: _illustration(
                                   context,
                                   animals[i]['imageKey'],
                                 ),
                               ),
-                              if (selected == animals[i]['code'])
+                              if (showSelectionIcon &&
+                                  selected == animals[i]['code'])
                                 Align(
                                   alignment: Alignment.topRight,
                                   child: Icon(
@@ -143,18 +171,234 @@ class _AnimalDiscoveryGrid extends StatelessWidget {
     if (key is! String || !RegExp(r'^[a-z0-9_]{1,80}$').hasMatch(key)) {
       return fallback;
     }
-    return Image.asset(
-      'assets/images/animals/$key.png',
-      fit: BoxFit.contain,
+    final photo =
+        _animalCategoryPhotoKeys.contains(key) || key.startsWith('bird_');
+    final image = Image.asset(
+      _animalArtworkPath(key),
+      fit: photo ? BoxFit.cover : BoxFit.contain,
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => fallback,
     );
+    if (photo) {
+      return Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox.square(dimension: imageHeight, child: image),
+        ),
+      );
+    }
+    return image;
   }
+}
+
+/// Search the named species supplied by the discovery catalog.
+class _BirdSpeciesPicker extends StatefulWidget {
+  const _BirdSpeciesPicker({
+    required this.species,
+    required this.selected,
+    required this.language,
+    required this.onSelected,
+  });
+  final List<Map<String, dynamic>> species;
+  final String? selected;
+  final AppLanguage language;
+  final ValueChanged<Map<String, dynamic>>? onSelected;
+
+  @override
+  State<_BirdSpeciesPicker> createState() => _BirdSpeciesPickerState();
+}
+
+class _BirdSpeciesPickerState extends State<_BirdSpeciesPicker> {
+  String query = '';
+  String t(String bn, String en) => _authCopy(widget.language, bn, en);
+
+  @override
+  Widget build(BuildContext context) {
+    final matches = widget.species.where((s) {
+      final words = [
+        s['labelBn'],
+        s['labelEn'],
+        s['scientificName'],
+        ...?s['aliases'] as List?,
+      ].whereType<String>().join(' ').toLowerCase();
+      return words.contains(query.trim().toLowerCase());
+    }).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t('পাখির প্রজাতি বাছুন', 'Choose bird species'),
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          decoration: InputDecoration(
+            labelText: t('পাখির নাম দিয়ে খুঁজুন', 'Search bird species'),
+            prefixIcon: const Icon(Icons.search),
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (value) => setState(() => query = value),
+        ),
+        const SizedBox(height: 12),
+        if (matches.isEmpty)
+          Text(
+            t(
+              'কোনো প্রজাতি পাওয়া যায়নি। অন্য নাম দিয়ে খুঁজুন।',
+              'No species found. Try another name.',
+            ),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) => _AnimalDiscoveryGrid(
+              animals: matches,
+              selected: widget.selected,
+              language: widget.language,
+              columns: constraints.maxWidth >= 640
+                  ? 4
+                  : constraints.maxWidth >= 480
+                  ? 3
+                  : 2,
+              imageHeight: 96,
+              onSelected: widget.onSelected,
+            ),
+          ),
+        if (widget.selected != null &&
+            !matches.any((s) => s['code'] == widget.selected)) ...[
+          const SizedBox(height: 8),
+          Text(
+            "${t('নির্বাচিত', 'Selected')} · ${widget.species.firstWhere((s) => s['code'] == widget.selected)[widget.language == AppLanguage.english ? 'labelEn' : 'labelBn']}",
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A separate page keeps the animal list and species search independent.
+class _BirdSpeciesScreen extends StatefulWidget {
+  const _BirdSpeciesScreen({
+    required this.api,
+    required this.language,
+    required this.species,
+    this.emergency = false,
+  });
+
+  final AuthApi api;
+  final AppLanguage language;
+  final List<Map<String, dynamic>> species;
+  final bool emergency;
+
+  @override
+  State<_BirdSpeciesScreen> createState() => _BirdSpeciesScreenState();
+}
+
+class _BirdSpeciesScreenState extends State<_BirdSpeciesScreen> {
+  bool searching = false, failed = false;
+  Map<String, dynamic>? lastBird;
+  final errorKey = GlobalKey();
+
+  Future<void> openBird(Map<String, dynamic> bird) async {
+    final code = bird['bookingSpecies'] as String;
+    if (!widget.emergency) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _DiscoveryProvidersScreen(
+            api: widget.api,
+            language: widget.language,
+            species: code,
+            animalCode: code,
+            speciesLabel:
+                (widget.language == AppLanguage.english
+                        ? bird['labelEn']
+                        : bird['labelBn'])
+                    .toString(),
+          ),
+        ),
+      );
+      return;
+    }
+    if (searching) return;
+    setState(() {
+      searching = true;
+      failed = false;
+      lastBird = bird;
+    });
+    try {
+      final data = await widget.api.discoverDoctorServices(
+        species: code,
+        mode: 'EMERGENCY_CALL',
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _DiscoveryResultsScreen(
+            api: widget.api,
+            language: widget.language,
+            items: (data['items'] as List? ?? [])
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList(),
+            suggestedDoctors: (data['suggestedDoctors'] as List? ?? [])
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList(),
+            species: code,
+            animalCode: code,
+            mode: 'EMERGENCY_CALL',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => failed = true);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final errorContext = errorKey.currentContext;
+          if (mounted && errorContext != null) {
+            Scrollable.ensureVisible(
+              errorContext,
+              duration: const Duration(milliseconds: 200),
+            );
+          }
+        });
+      }
+    } finally {
+      if (mounted) setState(() => searching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(_authCopy(widget.language, 'পাখির প্রজাতি', 'Bird species')),
+    ),
+    body: SafeArea(
+      child: _DashboardScroll(
+        children: [
+          if (failed && lastBird != null)
+            KeyedSubtree(
+              key: errorKey,
+              child: _DashboardError(
+                language: widget.language,
+                onRetry: () => openBird(lastBird!),
+              ),
+            ),
+          _BirdSpeciesPicker(
+            species: widget.species,
+            selected: null,
+            language: widget.language,
+            onSelected: searching ? null : openBird,
+          ),
+          if (searching) const LinearProgressIndicator(),
+        ],
+      ),
+    ),
+  );
 }
 
 class _EmergencyDoctorSearchState extends State<EmergencyDoctorSearch> {
   List<Map<String, dynamic>>? animals;
   Map<String, dynamic>? selected;
+  Map<String, dynamic>? selectedGroup;
   bool failed = false, searching = false;
   String t(String bn, String en) => _authCopy(widget.language, bn, en);
 
@@ -187,8 +431,33 @@ class _EmergencyDoctorSearchState extends State<EmergencyDoctorSearch> {
     }
   }
 
-  Future<void> search() async {
-    final animal = selected;
+  void selectAnimal(Map<String, dynamic> animal) {
+    setState(() {
+      selectedGroup = animal;
+      selected = animal['children'] is List ? null : animal;
+    });
+    final children = animal['children'];
+    if (children is List) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _BirdSpeciesScreen(
+            api: widget.api,
+            language: widget.language,
+            emergency: true,
+            species: children
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList(),
+          ),
+        ),
+      );
+    } else {
+      // Keep selection visible so user can confirm search action.
+    }
+  }
+
+  Future<void> search([Map<String, dynamic>? selectedAnimal]) async {
+    final animal = selectedAnimal ?? selected;
     if (animal == null || searching) return;
     setState(() {
       searching = true;
@@ -206,6 +475,10 @@ class _EmergencyDoctorSearchState extends State<EmergencyDoctorSearch> {
             api: widget.api,
             language: widget.language,
             items: (data['items'] as List? ?? [])
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList(),
+            suggestedDoctors: (data['suggestedDoctors'] as List? ?? [])
                 .whereType<Map>()
                 .map(Map<String, dynamic>.from)
                 .toList(),
@@ -297,21 +570,28 @@ class _EmergencyDoctorSearchState extends State<EmergencyDoctorSearch> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                _AnimalDiscoveryGrid(
-                  animals: animals!.where((a) => a['group'] == group).toList(),
-                  selected: selected?['code'] as String?,
-                  language: widget.language,
-                  onSelected: searching
-                      ? null
-                      : (animal) => setState(() => selected = animal),
+                LayoutBuilder(
+                  builder: (context, constraints) => _AnimalDiscoveryGrid(
+                    animals: animals!
+                        .where((a) => a['group'] == group)
+                        .toList(),
+                    selected: selectedGroup?['code'] as String?,
+                    language: widget.language,
+                    columns: constraints.maxWidth >= 640 ? 4 : 3,
+                    imageHeight: constraints.maxWidth >= 640 ? 88 : 72,
+                    onSelected: searching ? null : selectAnimal,
+                  ),
                 ),
               ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
           FilledButton.icon(
-            onPressed: selected == null || searching || failed ? null : search,
+            onPressed: searching || selected == null
+                ? null
+                : () => search(selected),
             icon: const Icon(Icons.search),
             label: Text(t('প্রস্তুত ডাক্তার খুঁজুন', 'Find available doctors')),
           ),
+          const SizedBox(height: 20),
           if (searching) const LinearProgressIndicator(),
         ],
       ),
@@ -338,6 +618,7 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
   String? species, mode;
   String? selectedAnimalCode;
   List<Map<String, dynamic>>? animals;
+  List<Map<String, dynamic>>? catalogAnimals;
   bool animalsFailed = false;
   Map<String, dynamic>? area, pin;
   Map<String, dynamic>? catalog;
@@ -355,19 +636,52 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
     setState(() {
       animalsFailed = false;
       animals = null;
+      catalogAnimals = null;
     });
     try {
-      final data = await widget.api.telemedRequest(
+      final instantResult = await widget.api.telemedRequest(
         'GET',
         '/api/telemed/instant/species',
       );
-      final group = widget.pets ? 'PET' : 'FARM';
-      final rows = (data['species'] as List? ?? [])
+      Map<String, dynamic> catalogResult = const {};
+      try {
+        catalogResult = await widget.api.animalCatalog();
+      } catch (_) {
+        // Instant species remains usable when catalog needs authentication or is unavailable.
+      }
+      final instantSpecies = instantResult['species'] as List? ?? const [];
+      final catalogSpecies = catalogResult['species'] as List? ?? const [];
+      final instant =
+          [
+                ...instantSpecies,
+                ...catalogSpecies.where((catalogRow) {
+                  if (catalogRow is! Map) return false;
+                  final code = catalogRow['code']?.toString().toUpperCase();
+                  return code != null &&
+                      !instantSpecies.whereType<Map>().any(
+                        (row) => row['code'].toString().toUpperCase() == code,
+                      );
+                }),
+              ]
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .where((row) => row['group'] == (widget.pets ? 'PET' : 'FARM'))
+              .toList();
+      final catalog = catalogSpecies
           .whereType<Map>()
           .map(Map<String, dynamic>.from)
-          .where((row) => row['group'] == group)
+          .where(
+            (row) =>
+                row['group'] == null ||
+                row['group'] == (widget.pets ? 'PET' : 'FARM'),
+          )
           .toList();
-      if (mounted) setState(() => animals = rows);
+      if (mounted) {
+        setState(() {
+          animals = instant;
+          catalogAnimals = catalog;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => animalsFailed = true);
     }
@@ -447,13 +761,60 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
     }
   }
 
+  Future<void> openFarmAnimal(Map<String, dynamic> value) async {
+    final code = value['bookingSpecies'] as String;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => _AnimalServiceModeScreen(
+          api: widget.api,
+          language: widget.language,
+          animal: value,
+          species: code,
+          farm: true,
+        ),
+      ),
+    );
+  }
+
   void changeSpecies(Map<String, dynamic> value) {
     setState(() {
-      species = value['bookingSpecies'] as String;
       selectedAnimalCode = value['code'] as String;
+      species = value['bookingSpecies'] as String;
+      mode = null;
+      area = null;
+      pin = null;
       catalog = null;
     });
-    if (!widget.pets && mode == 'EMERGENCY_CALL') search();
+    if (!widget.pets) {
+      openFarmAnimal(value);
+      return;
+    }
+    final children = value['children'];
+    if (children is List) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _BirdSpeciesScreen(
+            api: widget.api,
+            language: widget.language,
+            species: children
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList(),
+          ),
+        ),
+      );
+    } else {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _AnimalServiceModeScreen(
+            api: widget.api,
+            language: widget.language,
+            animal: value,
+            species: value['bookingSpecies'] as String,
+          ),
+        ),
+      );
+    }
   }
 
   void changeMode(String value) {
@@ -500,7 +861,7 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
           if (imageKey != null &&
               RegExp(r'^[a-z0-9_]{1,80}$').hasMatch(imageKey))
             Image.asset(
-              'assets/images/animals/$imageKey.png',
+              _animalArtworkPath(imageKey),
               width: 48,
               height: 48,
               fit: BoxFit.contain,
@@ -541,6 +902,37 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
           ? t('বাসায় ডাক্তার ডাকুন', 'Home visit')
           : t('খামারে ডাক্তার ডাকুন', 'Farm visit'),
     };
+    final source = <Map<String, dynamic>>[
+      ...?animals,
+      ...?catalogAnimals?.where((catalogRow) {
+        final code = catalogRow['code']?.toString().toUpperCase();
+        return code != null &&
+            !(animals ?? const <Map<String, dynamic>>[]).any(
+              (row) => row['code'].toString().toUpperCase() == code,
+            );
+      }),
+    ];
+    final catalogByCode = {
+      for (final row in catalogAnimals ?? const <Map<String, dynamic>>[])
+        row['code'].toString().toUpperCase(): row,
+    };
+    final rows = source.map((row) {
+      final code = row['code'].toString().toUpperCase();
+      final catalogRow = catalogByCode[code];
+      final merged = {...?catalogRow, ...row};
+      final booking =
+          row['bookingSpecies'] ??
+          (code == 'CHICKEN' ? 'hen' : code.toLowerCase());
+      return <String, dynamic>{
+        ...merged,
+        'code': code,
+        'bookingSpecies': booking,
+        'labelBn': row['labelBn'] ?? catalogRow?['label'] ?? row['label'],
+        'labelEn': row['labelEn'] ?? catalogRow?['label'] ?? row['label'],
+        'imageKey': row['imageKey'] ?? code.toLowerCase(),
+        'breeds': row['breeds'] ?? catalogRow?['breeds'] ?? const [],
+      };
+    }).toList();
     final speciesStep = <Widget>[
       Text(
         t('কোন প্রাণীর জন্য?', 'Which animal?'),
@@ -551,7 +943,7 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
         _DashboardError(language: widget.language, onRetry: loadAnimals)
       else if (animals == null)
         const LinearProgressIndicator()
-      else if (animals!.isEmpty)
+      else if (rows.isEmpty)
         Text(
           t(
             'এখন কোনো প্রাণীর ধরন পাওয়া যাচ্ছে না।',
@@ -559,14 +951,28 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
           ),
         )
       else
-        _AnimalDiscoveryGrid(
-          animals: animals!,
-          selected: selectedAnimalCode,
-          language: widget.language,
-          columns: widget.pets ? 2 : 3,
-          onSelected: loading ? null : changeSpecies,
+        LayoutBuilder(
+          builder: (context, constraints) => Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: widget.pets ? 720 : 520),
+              child: _AnimalDiscoveryGrid(
+                animals: rows,
+                selected: selectedAnimalCode,
+                language: widget.language,
+                columns: widget.pets
+                    ? (constraints.maxWidth >= 600 ? 3 : 2)
+                    : 2,
+                showSelectionIcon: widget.pets,
+                imageHeight: widget.pets
+                    ? (constraints.maxWidth >= 600 ? 104 : 88)
+                    : (constraints.maxWidth >= 600 ? 96 : 72),
+                onSelected: loading ? null : changeSpecies,
+              ),
+            ),
+          ),
         ),
     ];
+    // ignore: unused_local_variable
     final modeStep = <Widget>[
       Text(
         t('কী ধরনের সেবা চান?', 'What care do you need?'),
@@ -589,10 +995,7 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
                 )
               : widget.pets
               ? t('অনলাইনে ডাক্তারের পরামর্শ নিন', 'Consult a doctor online')
-              : t(
-                  'এখন প্রস্তুত জরুরি ডাক্তার খুঁজুন',
-                  'Find an available emergency doctor',
-                ),
+              : t('প্রস্তুত ডাক্তার খুঁজুন', 'Find available doctors'),
         ),
     ];
     return Scaffold(
@@ -603,81 +1006,202 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
               : t('খামারের প্রাণীর সেবা', 'Farm animal care'),
         ),
       ),
+      body: SafeArea(child: _DashboardScroll(children: speciesStep)),
+    );
+  }
+}
+
+class _AnimalServiceModeScreen extends StatefulWidget {
+  const _AnimalServiceModeScreen({
+    required this.api,
+    required this.language,
+    required this.animal,
+    required this.species,
+    this.farm = false,
+  });
+  final AuthApi api;
+  final AppLanguage language;
+  final Map<String, dynamic> animal;
+  final String species;
+  final bool farm;
+
+  @override
+  State<_AnimalServiceModeScreen> createState() =>
+      _AnimalServiceModeScreenState();
+}
+
+class _AnimalServiceModeScreenState extends State<_AnimalServiceModeScreen> {
+  String? mode;
+  Map<String, dynamic>? catalog;
+  Map<String, dynamic>? area, pin;
+  bool loading = false, failed = false;
+  String t(String bn, String en) => _authCopy(widget.language, bn, en);
+
+  Future<void> chooseMode(String next) async {
+    setState(() {
+      mode = next;
+      catalog = null;
+      area = null;
+      pin = null;
+    });
+    if (next == 'ONLINE_CONSULTATION') {
+      await search();
+    } else if (widget.farm) {
+      await chooseFarmArea();
+    } else {
+      await chooseService();
+    }
+  }
+
+  Future<void> chooseFarmArea() async {
+    final selected = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => _FarmDiscoveryAreaScreen(
+          api: widget.api,
+          language: widget.language,
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() => area = selected);
+    await search();
+  }
+
+  Future<void> chooseService() async {
+    final selected = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => _DiscoveryCatalogScreen(
+          api: widget.api,
+          language: widget.language,
+          species: widget.species,
+          mode: 'HOME_VISIT',
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() => catalog = selected);
+    await chooseArea();
+  }
+
+  Future<void> chooseArea() async {
+    final selected = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) =>
+            _DiscoveryAreaScreen(api: widget.api, language: widget.language),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    final point = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => _DiscoveryPinScreen(language: widget.language),
+      ),
+    );
+    if (!mounted || point == null) return;
+    setState(() {
+      area = selected;
+      pin = point;
+    });
+    await search();
+  }
+
+  Future<void> search() async {
+    final currentMode = mode;
+    if (currentMode == null ||
+        (currentMode == 'HOME_VISIT' &&
+            (area == null || (!widget.farm && pin == null)))) {
+      return;
+    }
+    setState(() {
+      loading = true;
+      failed = false;
+    });
+    try {
+      final data = widget.farm && currentMode == 'HOME_VISIT'
+          ? await widget.api.farmAreaPreview(
+              widget.species,
+              area!['id'] as String,
+            )
+          : await widget.api.discoverDoctorServices(
+              species: widget.species,
+              mode: currentMode,
+              areaId: area?['id'] as String?,
+              lat: pin?['lat'] as double?,
+              lng: pin?['lng'] as double?,
+              catalogId: catalog?['id'] as String?,
+            );
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _DiscoveryResultsScreen(
+            api: widget.api,
+            language: widget.language,
+            items: (data['items'] as List? ?? [])
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .where(
+                  (item) =>
+                      !widget.farm ||
+                      currentMode != 'ONLINE_CONSULTATION' ||
+                      item['onlineAvailable'] == true,
+                )
+                .toList(),
+            suggestedDoctors: (data['suggestedDoctors'] as List? ?? [])
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList(),
+            species: widget.species,
+            mode: currentMode,
+            area: area,
+            pin: pin,
+            animalCode: widget.animal['code'] as String?,
+            areaPreview: widget.farm && currentMode == 'HOME_VISIT',
+            groupByDoctor: widget.farm,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label =
+        (widget.language == AppLanguage.english
+                ? widget.animal['labelEn']
+                : widget.animal['labelBn'])
+            .toString();
+    return Scaffold(
+      appBar: AppBar(title: Text(label)),
       body: SafeArea(
         child: _DashboardScroll(
           children: [
-            if (widget.pets) ...speciesStep else ...modeStep,
+            Text(
+              t('সেবার ধরন বাছুন', 'Choose care type'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(t('নির্বাচিত প্রাণী · $label', 'Selected animal · $label')),
             const SizedBox(height: 16),
-            if (widget.pets && species != null) ...modeStep,
-            if (!widget.pets && mode != null) ...speciesStep,
-            if ((widget.pets || onsite) && species != null && mode != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: loading ? null : chooseCatalog,
-                icon: const Icon(Icons.list_alt_outlined),
-                label: Text(
-                  catalog?[widget.language == AppLanguage.english
-                              ? 'titleEn'
-                              : 'titleBn']
-                          ?.toString() ??
-                      (widget.pets
-                          ? t('সেবা বাছুন', 'Choose service')
-                          : t(
-                              'অপারেশন বা নির্দিষ্ট সেবা বাছুন',
-                              'Choose surgery or a specific service',
-                            )),
-                ),
+            _ModeCard(
+              icon: Icons.home_outlined,
+              title: t('হোম ভিজিট', 'Home visit'),
+              subtitle: t(
+                'কাছাকাছি সেবা ও ডাক্তার দেখুন',
+                'Find nearby services and doctors',
               ),
-              if (!widget.pets && catalog != null)
-                TextButton(
-                  onPressed: () => setState(() {
-                    catalog = null;
-                  }),
-                  child: Text(t('সাধারণ ভিজিট দেখুন', 'Show general visits')),
-                ),
-            ],
-            if (onsite && species != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: loading ? null : chooseArea,
-                icon: const Icon(Icons.location_on_outlined),
-                label: Text(
-                  area?['nameBn']?.toString() ??
-                      area?['name']?.toString() ??
-                      t('সেবার এলাকা বাছুন', 'Choose service area'),
-                ),
+              onTap: loading ? null : () => chooseMode('HOME_VISIT'),
+            ),
+            _ModeCard(
+              icon: Icons.videocam_outlined,
+              title: t('অনলাইন পরামর্শ', 'Online consultation'),
+              subtitle: t(
+                'এখন অনলাইনে থাকা ডাক্তার দেখুন',
+                'See doctors available online now',
               ),
-              if (area != null)
-                OutlinedButton.icon(
-                  onPressed: loading ? null : choosePin,
-                  icon: Icon(
-                    pin == null
-                        ? Icons.my_location
-                        : Icons.check_circle_outline,
-                  ),
-                  label: Text(
-                    pin == null
-                        ? t(
-                            'সেবার অবস্থান চিহ্নিত করুন',
-                            'Set service location',
-                          )
-                        : t(
-                            'অবস্থান নিশ্চিত · পরিবর্তন',
-                            'Location confirmed · Change',
-                          ),
-                  ),
-                ),
-            ],
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed:
-                  loading ||
-                      species == null ||
-                      mode == null ||
-                      (onsite && (area == null || pin == null))
-                  ? null
-                  : search,
-              child: Text(t('ডাক্তার খুঁজুন', 'Find doctors')),
+              onTap: loading ? null : () => chooseMode('ONLINE_CONSULTATION'),
             ),
             if (loading)
               const Padding(
@@ -693,6 +1217,430 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
   }
 }
 
+/// Select the administrative area used for a preliminary farm visit search.
+class _FarmDiscoveryAreaScreen extends StatefulWidget {
+  const _FarmDiscoveryAreaScreen({required this.api, required this.language});
+  final AuthApi api;
+  final AppLanguage language;
+
+  @override
+  State<_FarmDiscoveryAreaScreen> createState() =>
+      _FarmDiscoveryAreaScreenState();
+}
+
+class _FarmDiscoveryAreaScreenState extends State<_FarmDiscoveryAreaScreen> {
+  static const levels = ['DISTRICT', 'UPAZILA', 'UNION'];
+  final lists = List<List<Map<String, dynamic>>?>.filled(3, null);
+  final selected = List<Map<String, dynamic>?>.filled(3, null);
+  int request = 0;
+  int? loadingLevel, failedLevel;
+  String t(String bn, String en) => _authCopy(widget.language, bn, en);
+  String getLabel(Map<String, dynamic> item) =>
+      (widget.language == AppLanguage.bengali
+              ? item['nameBn'] ?? item['name']
+              : item['name'] ?? item['nameBn'])
+          .toString();
+
+  @override
+  void initState() {
+    super.initState();
+    load(0);
+  }
+
+  Future<void> load(int level) async {
+    final id = ++request;
+    setState(() {
+      loadingLevel = level;
+      failedLevel = null;
+      lists[level] = null;
+    });
+    try {
+      final data = await widget.api.farmDiscoveryLocations(
+        levels[level],
+        parentId: level == 0 ? null : selected[level - 1]?['id'] as String?,
+      );
+      if (!mounted || id != request) return;
+      setState(() {
+        lists[level] = (data['items'] as List? ?? [])
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList();
+        loadingLevel = null;
+      });
+    } catch (_) {
+      if (mounted && id == request) {
+        setState(() {
+          loadingLevel = null;
+          failedLevel = level;
+        });
+      }
+    }
+  }
+
+  void select(int level, String? id) {
+    if (id == null) return;
+    final item = lists[level]!.firstWhere((row) => row['id'] == id);
+    if (level == 2) {
+      Navigator.of(context).pop(item);
+      return;
+    }
+    setState(() {
+      selected[level] = item;
+      for (var i = level + 1; i < 3; i++) {
+        selected[i] = null;
+        lists[i] = null;
+      }
+    });
+    load(level + 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = [
+      t('জেলা', 'District'),
+      t('উপজেলা', 'Upazila'),
+      t('ইউনিয়ন', 'Union'),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: Text(t('সেবার এলাকা', 'Service area'))),
+      body: SafeArea(
+        child: _DashboardScroll(
+          children: [
+            Text(
+              t('আপনার এলাকা বাছুন', 'Choose your area'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            Text(
+              t(
+                'জেলা, উপজেলা ও ইউনিয়ন বাছলে সম্ভাব্য ডাক্তার দেখানো হবে। বুকিংয়ের সময় সঠিক অবস্থান যাচাই করা হবে।',
+                'Choose a district, upazila and union to see potential doctors. Your exact location is checked at booking.',
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < 3; i++)
+              if (i == 0 || selected[i - 1] != null) ...[
+                if (loadingLevel == i)
+                  const LinearProgressIndicator()
+                else if (failedLevel == i)
+                  _DashboardError(
+                    language: widget.language,
+                    onRetry: () => load(i),
+                  )
+                else if (lists[i]?.isEmpty == true)
+                  Text(
+                    t(
+                      'এই স্তরে কোনো এলাকা পাওয়া যায়নি।',
+                      'No areas found at this level.',
+                    ),
+                  )
+                else
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(
+                      'farm-area-$i-${i == 0 ? '' : selected[i - 1]?['id']}',
+                    ),
+                    initialValue: selected[i]?['id'] as String?,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: labels[i]),
+                    items: [
+                      for (final item in lists[i] ?? <Map<String, dynamic>>[])
+                        DropdownMenuItem<String>(
+                          value: item['id'] as String,
+                          child: Text(
+                            getLabel(item),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: lists[i] == null
+                        ? null
+                        : (value) => select(i, value),
+                  ),
+                const SizedBox(height: 12),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeCard extends StatelessWidget {
+  const _ModeCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: _DashboardPanel(
+        onTap: onTap,
+        child: Row(
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: SizedBox.square(
+                dimension: 48,
+                child: Icon(icon, color: colors.onPrimaryContainer),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: colors.primary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows each doctor once, with the modes available at the chosen location.
+class _DiscoveryProvidersScreen extends StatefulWidget {
+  const _DiscoveryProvidersScreen({
+    required this.api,
+    required this.language,
+    required this.species,
+    required this.animalCode,
+    this.speciesLabel,
+  });
+  final AuthApi api;
+  final AppLanguage language;
+  final String species, animalCode;
+  final String? speciesLabel;
+
+  @override
+  State<_DiscoveryProvidersScreen> createState() =>
+      _DiscoveryProvidersScreenState();
+}
+
+class _DiscoveryProvidersScreenState extends State<_DiscoveryProvidersScreen> {
+  List<Map<String, dynamic>>? doctors;
+  Map<String, dynamic>? area, pin;
+  bool failed = false;
+  String t(String bn, String en) => _authCopy(widget.language, bn, en);
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      doctors = null;
+      failed = false;
+    });
+    try {
+      final data = await widget.api.discoverDoctorProviders(
+        species: widget.species,
+        areaId: area?['id'] as String?,
+        lat: pin?['lat'] as double?,
+        lng: pin?['lng'] as double?,
+      );
+      if (mounted) {
+        setState(() {
+          doctors = (data['doctors'] as List? ?? [])
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .toList();
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  Future<void> chooseLocation() async {
+    final nextArea = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) =>
+            _DiscoveryAreaScreen(api: widget.api, language: widget.language),
+      ),
+    );
+    if (!mounted || nextArea == null) return;
+    final nextPin = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) =>
+            _DiscoveryPinScreen(language: widget.language, initial: pin),
+      ),
+    );
+    if (!mounted || nextPin == null) return;
+    setState(() {
+      area = nextArea;
+      pin = nextPin;
+    });
+    await load();
+  }
+
+  void openMode(Map<String, dynamic> group) {
+    final mode = group['mode'] as String;
+    final items = (group['items'] as List? ?? [])
+        .whereType<Map>()
+        .map(Map<String, dynamic>.from)
+        .toList();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => _DiscoveryResultsScreen(
+          api: widget.api,
+          language: widget.language,
+          items: items,
+          species: widget.species,
+          animalCode: widget.animalCode,
+          mode: mode,
+          area: area,
+          pin: pin,
+        ),
+      ),
+    );
+  }
+
+  Widget doctorCard(Map<String, dynamic> doctor) {
+    final theme = Theme.of(context);
+    final raw = doctor['photoUrl']?.toString() ?? '';
+    final url = raw.startsWith('/') ? '${widget.api.baseUrl}$raw' : raw;
+    final photo = Uri.tryParse(url);
+    final modes = (doctor['modes'] as List? ?? [])
+        .whereType<Map>()
+        .map(Map<String, dynamic>.from)
+        .toList();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  child:
+                      photo != null && ['https', 'http'].contains(photo.scheme)
+                      ? ClipOval(
+                          child: Image(
+                            image: publicMediaImage(url),
+                            width: 56,
+                            height: 56,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.person_outline),
+                          ),
+                        )
+                      : const Icon(Icons.person_outline),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        doctor['name']?.toString() ?? t('ডাক্তার', 'Doctor'),
+                        style: theme.textTheme.titleLarge,
+                      ),
+                      if (doctor['degree'] != null)
+                        Text(doctor['degree'].toString()),
+                      if ((doctor['ratingCount'] as num? ?? 0) > 0)
+                        Text('${t('রেটিং', 'Rating')} ${doctor['rating']}'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (final mode in modes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: OutlinedButton.icon(
+                  onPressed: () => openMode(mode),
+                  icon: Icon(
+                    mode['mode'] == 'HOME_VISIT'
+                        ? Icons.home_outlined
+                        : Icons.videocam_outlined,
+                  ),
+                  label: Text(
+                    mode['mode'] == 'HOME_VISIT'
+                        ? t('বাসায় ডাক্তার', 'Home visit')
+                        : t('অনলাইন পরামর্শ', 'Online consultation'),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(t('ডাক্তারদের তালিকা', 'Doctors'))),
+    body: SafeArea(
+      child: _DashboardScroll(
+        children: [
+          Text(
+            widget.speciesLabel ??
+                t('এই প্রজাতির ডাক্তার', 'Doctors for this species'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: chooseLocation,
+            icon: const Icon(Icons.location_on_outlined),
+            label: Text(
+              area == null
+                  ? t(
+                      'হোম ভিজিটের জন্য অবস্থান দিন',
+                      'Set location for home visits',
+                    )
+                  : t('অবস্থান পরিবর্তন করুন', 'Change location'),
+            ),
+          ),
+          if (area == null)
+            Text(
+              t(
+                'কাছাকাছি হোম ভিজিট দেখতে অবস্থান দিন।',
+                'Set your location to see home visits within range.',
+              ),
+            ),
+          const SizedBox(height: 12),
+          if (failed)
+            _DashboardError(language: widget.language, onRetry: load)
+          else if (doctors == null)
+            const LinearProgressIndicator()
+          else if (doctors!.isEmpty)
+            Text(
+              t(
+                'এই নির্বাচনে কোনো ডাক্তার পাওয়া যায়নি।',
+                'No matching doctors found.',
+              ),
+            )
+          else
+            for (final doctor in doctors!) doctorCard(doctor),
+        ],
+      ),
+    ),
+  );
+}
+
 class _DiscoveryResultsScreen extends StatelessWidget {
   const _DiscoveryResultsScreen({
     required this.api,
@@ -700,29 +1648,65 @@ class _DiscoveryResultsScreen extends StatelessWidget {
     required this.items,
     required this.species,
     required this.mode,
+    this.suggestedDoctors = const [],
     this.area,
     this.pin,
     this.animalCode,
+    this.areaPreview = false,
+    this.groupByDoctor = false,
   });
   final AuthApi api;
   final AppLanguage language;
   final List<Map<String, dynamic>> items;
+  final List<Map<String, dynamic>> suggestedDoctors;
   final String species, mode;
   final Map<String, dynamic>? area, pin;
   final String? animalCode;
+  final bool areaPreview, groupByDoctor;
   String t(String bn, String en) => _authCopy(language, bn, en);
+
+  List<List<Map<String, dynamic>>> get groups {
+    if (!groupByDoctor) {
+      return [
+        for (final item in items) [item],
+      ];
+    }
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final item in items) {
+      final id = item['doctorId']?.toString() ?? item['offeringId'].toString();
+      (grouped[id] ??= []).add(item);
+    }
+    return grouped.values.toList();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('সেবাদাতার তালিকা', 'Doctor results'))),
+    appBar: AppBar(
+      title: Text(
+        groupByDoctor
+            ? t('ডাক্তারদের তালিকা', 'Doctors')
+            : t('সেবাদাতার তালিকা', 'Doctor results'),
+      ),
+    ),
     body: SafeArea(
       child: _DashboardScroll(
         children: [
           Text(
-            t('এই সেবার ডাক্তার', 'Doctors offering this service'),
+            groupByDoctor
+                ? t('মিল থাকা ডাক্তার', 'Matching doctors')
+                : mode == 'EMERGENCY_CALL'
+                ? t('জরুরি সেবার ডাক্তার', 'Emergency doctors')
+                : t('এই সেবার ডাক্তার', 'Doctors offering this service'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          if (mode == 'HOME_VISIT' && items.isNotEmpty)
+          if (areaPreview)
+            Text(
+              t(
+                'এলাকাভিত্তিক সম্ভাব্য ডাক্তার। বুকিংয়ের সময় সঠিক অবস্থান ও সেবার সীমা যাচাই হবে।',
+                'Potential doctors for this area. The exact location and service range are checked at booking.',
+              ),
+            )
+          else if (mode == 'HOME_VISIT' && items.isNotEmpty)
             Text(
               t(
                 'অনুমোদিত সেবা-সীমার মধ্যে, নিকটতম আগে।',
@@ -730,42 +1714,95 @@ class _DiscoveryResultsScreen extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 12),
-          if (items.isEmpty) ...[
+          if (items.isEmpty && suggestedDoctors.isNotEmpty)
             Text(
               t(
-                'এই নির্বাচনে কোনো সেবা পাওয়া যায়নি। অন্য বিকল্প বাছুন।',
-                'No matching services. Try another selection.',
+                'এখন জরুরি বুকিংয়ের জন্য কোনো ডাক্তার প্রস্তুত নেই। নিচে মিল থাকা অনুমোদিত প্রোফাইল দেখুন।',
+                'No doctors are ready for emergency booking right now. Matching verified profiles are listed below.',
               ),
+            ),
+          if (items.isEmpty && suggestedDoctors.isEmpty) ...[
+            Text(
+              groupByDoctor && mode == 'ONLINE_CONSULTATION'
+                  ? t(
+                      'এখন অনলাইনে থাকা কোনো মিল থাকা ডাক্তার পাওয়া যায়নি।',
+                      'No matching doctors are online right now.',
+                    )
+                  : t(
+                      'এই নির্বাচনে কোনো সেবা পাওয়া যায়নি। অন্য বিকল্প বাছুন।',
+                      'No matching services. Try another selection.',
+                    ),
             ),
             OutlinedButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text(t('নির্বাচন পরিবর্তন করুন', 'Change selection')),
             ),
           ],
-          for (final item in items)
+          for (final group in groups)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _DiscoveryDoctorCard(
                 api: api,
-                item: item,
+                item: group.first,
                 mode: mode,
                 language: language,
+                serviceCount: group.length,
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute(
-                    builder: (_) => _DiscoveryDoctorDetail(
-                      api: api,
-                      language: language,
-                      item: item,
-                      species: species,
-                      mode: mode,
-                      area: area,
-                      pin: pin,
-                      animalCode: animalCode,
-                    ),
+                    builder: (_) => group.length > 1
+                        ? _DiscoveryResultsScreen(
+                            api: api,
+                            language: language,
+                            items: group,
+                            species: species,
+                            mode: mode,
+                            area: area,
+                            pin: pin,
+                            animalCode: animalCode,
+                            areaPreview: areaPreview,
+                          )
+                        : _DiscoveryDoctorDetail(
+                            api: api,
+                            language: language,
+                            item: group.first,
+                            species: species,
+                            mode: mode,
+                            area: area,
+                            pin: pin,
+                            animalCode: animalCode,
+                          ),
                   ),
                 ),
               ),
             ),
+          if (suggestedDoctors.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              t('অন্যান্য মিল থাকা ডাক্তার', 'Other matching doctors'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            for (final item in suggestedDoctors)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _DiscoveryDoctorCard(
+                  api: api,
+                  item: item,
+                  mode: mode,
+                  language: language,
+                  profileOnly: true,
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => DoctorProfileScreen(
+                        api: api,
+                        language: language,
+                        doctorId: item['doctorId'] as String,
+                        profileOnly: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     ),
@@ -779,12 +1816,16 @@ class _DiscoveryDoctorCard extends StatelessWidget {
     required this.mode,
     required this.language,
     required this.onTap,
+    this.profileOnly = false,
+    this.serviceCount = 1,
   });
   final AuthApi api;
   final Map<String, dynamic> item;
   final String mode;
   final AppLanguage language;
   final VoidCallback onTap;
+  final bool profileOnly;
+  final int serviceCount;
   String t(String bn, String en) => _authCopy(language, bn, en);
 
   @override
@@ -873,31 +1914,60 @@ class _DiscoveryDoctorCard extends StatelessWidget {
               const SizedBox(height: 12),
               Divider(height: 1, color: colors.outlineVariant),
               const SizedBox(height: 12),
-              Text(
-                item['offeringId'] == null && mode == 'EMERGENCY_CALL'
-                    ? t('জরুরি অনলাইন পরামর্শ', 'Emergency online consultation')
-                    : item['title']?.toString() ?? '',
-                style: theme.textTheme.titleMedium,
-              ),
-              if (mode == 'EMERGENCY_CALL' && coverage != null) ...[
-                const SizedBox(height: 6),
+              if (profileOnly)
                 Text(
-                  '${t('অনুমোদিত ক্ষেত্র', 'Approved scopes')} · $coverage/${item['emergencyTotal']}',
-                  style: theme.textTheme.labelLarge?.copyWith(
+                  switch (item['availabilityReason']) {
+                    'BUSY' => t(
+                      'বর্তমানে অন্য জরুরি সেবায় ব্যস্ত',
+                      'Currently handling an emergency',
+                    ),
+                    'OFFLINE' => t('এখন অফলাইন', 'Currently offline'),
+                    _ => t(
+                      'জরুরি বুকিং এখন চালু নেই',
+                      'Emergency booking is not enabled',
+                    ),
+                  },
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                )
+              else if (serviceCount > 1)
+                Text(
+                  t('$serviceCountটি সেবা', '$serviceCount services'),
+                  style: theme.textTheme.titleMedium,
+                )
+              else ...[
+                Text(
+                  item['offeringId'] == null && mode == 'EMERGENCY_CALL'
+                      ? t(
+                          'জরুরি অনলাইন পরামর্শ',
+                          'Emergency online consultation',
+                        )
+                      : item['title']?.toString() ?? '',
+                  style: theme.textTheme.titleMedium,
+                ),
+                if (mode == 'EMERGENCY_CALL' && coverage != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '${t('অনুমোদিত ক্ষেত্র', 'Approved scopes')} · $coverage/${item['emergencyTotal']}',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.primary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  '৳${item['priceBdt']}',
+                  style: theme.textTheme.titleMedium?.copyWith(
                     color: colors.primary,
                   ),
                 ),
               ],
-              const SizedBox(height: 8),
-              Text(
-                '৳${item['priceBdt']}',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: colors.primary,
-                ),
-              ),
               const SizedBox(height: 4),
               Text(
-                t('প্রোফাইল দেখুন', 'View profile'),
+                serviceCount > 1
+                    ? t('সেবাগুলো দেখুন', 'View services')
+                    : t('প্রোফাইল দেখুন', 'View profile'),
                 style: theme.textTheme.labelLarge,
               ),
             ],
@@ -1343,6 +2413,31 @@ class _DiscoveryBookingScreenState extends State<_DiscoveryBookingScreen> {
         booking = Map<String, dynamic>.from(result['booking'] as Map);
         paymentUrl = (result['payment'] as Map?)?['redirectUrl'] as String?;
       });
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(
+          () => error =
+              friendlyTelemedError(e, widget.language == AppLanguage.english) ??
+              switch (e.code) {
+                'OUT_OF_RADIUS' => t(
+                  'এই অবস্থান ডাক্তারের সেবা-সীমার বাইরে। অন্য ডাক্তার বা অবস্থান বাছুন।',
+                  'This location is outside the doctor’s service range. Choose another doctor or location.',
+                ),
+                'OUT_OF_AREA' => t(
+                  'ডাক্তার এই এলাকায় হোম ভিজিট দেন না। অন্য এলাকা বা ডাক্তার বাছুন।',
+                  'This doctor does not visit this area. Choose another area or doctor.',
+                ),
+                'PIN_REQUIRED' => t(
+                  'সঠিক অবস্থান দিন এবং আবার চেষ্টা করুন।',
+                  'Set the exact location and try again.',
+                ),
+                _ => t(
+                  'বুকিং করা যায়নি। আবার চেষ্টা করার আগে বুকিং তালিকা দেখুন।',
+                  'Booking could not be completed. Check your bookings before retrying.',
+                ),
+              },
+        );
+      }
     } catch (_) {
       if (mounted) {
         setState(
@@ -1355,6 +2450,25 @@ class _DiscoveryBookingScreenState extends State<_DiscoveryBookingScreen> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> chooseBookingLocation() async {
+    final point = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => _DiscoveryPinScreen(
+          language: widget.language,
+          initial: latitude.text.isEmpty
+              ? null
+              : {'lat': latitude.text, 'lng': longitude.text},
+        ),
+      ),
+    );
+    if (!mounted || point == null) return;
+    setState(() {
+      latitude.text = point['lat'].toString();
+      longitude.text = point['lng'].toString();
+      locationConfirmed = false;
+    });
   }
 
   String timeLabel(String value) {
@@ -1410,6 +2524,12 @@ class _DiscoveryBookingScreenState extends State<_DiscoveryBookingScreen> {
             ),
             Text('${t('অবস্থা', 'Status')}: ${booking!['status']}'),
             Text('${t('বুকিং নম্বর', 'Booking ID')}: ${booking!['id']}'),
+            if (home)
+              LiveBookingTracking(
+                api: widget.api,
+                language: widget.language,
+                bookingId: booking!['id'].toString(),
+              ),
             if (paymentUrl != null)
               FilledButton(
                 onPressed: openPayment,
@@ -1460,12 +2580,25 @@ class _DiscoveryBookingScreenState extends State<_DiscoveryBookingScreen> {
                   labelText: t('সেবার ঠিকানা', 'Service address'),
                 ),
               ),
-              Text(
-                t(
-                  'অনুসন্ধানে নিশ্চিত করা অবস্থান ব্যবহার করা হচ্ছে। পরিবর্তন করতে অনুসন্ধানে ফিরে যান।',
-                  'Using the location confirmed in search. Return to search to change it.',
+              if (widget.pin == null) ...[
+                OutlinedButton.icon(
+                  onPressed: chooseBookingLocation,
+                  icon: const Icon(Icons.location_on_outlined),
+                  label: Text(
+                    latitude.text.isEmpty
+                        ? t('সঠিক অবস্থান দিন', 'Set exact location')
+                        : t('অবস্থান পরিবর্তন করুন', 'Change location'),
+                  ),
                 ),
-              ),
+                if (latitude.text.isNotEmpty)
+                  Text('${latitude.text}, ${longitude.text}'),
+              ] else
+                Text(
+                  t(
+                    'অনুসন্ধানে নিশ্চিত করা অবস্থান ব্যবহার করা হচ্ছে। পরিবর্তন করতে অনুসন্ধানে ফিরে যান।',
+                    'Using the location confirmed in search. Return to search to change it.',
+                  ),
+                ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: locationConfirmed,

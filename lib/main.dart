@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart'
@@ -12,15 +13,21 @@ import 'package:telemed_mobile/telemed_mobile.dart';
 import 'features/auth/auth_api.dart';
 import 'features/auth/auth_models.dart';
 import 'features/auth/secure_token_storage.dart';
+import 'features/ration/ration.dart';
 
 part 'features/home/enterprise_dashboard.dart';
 part 'features/home/doctor_profile.dart';
+part 'features/home/doctor_directory.dart';
 part 'features/home/doctor_discovery.dart';
 part 'features/home/telemedicine_hub.dart';
 part 'features/account/enterprise_account.dart';
 part 'features/account/enterprise_auth_flow.dart';
 part 'features/registry/enterprise_registry.dart';
 part 'features/farms/feed_management.dart';
+part 'features/farms/farm_planning.dart';
+part 'features/farms/farm_operations.dart';
+part 'features/farms/farm_all_care_schedule.dart';
+part 'features/animals/animal_profile.dart';
 part 'features/home/app_navigation.dart';
 
 const _green = Color(0xFF087F5B);
@@ -659,10 +666,15 @@ class _HomeShellState extends State<HomeShell> {
     TelemedPush.openNotificationId.value = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.controller.user == null) return;
-      unawaited(openPraniNotification(context: context, id: id,
-        english: language == AppLanguage.english,
-        fetch: widget.controller.authApi.notificationDetail,
-        markRead: widget.controller.authApi.markNotificationRead));
+      unawaited(
+        openPraniNotification(
+          context: context,
+          id: id,
+          english: language == AppLanguage.english,
+          fetch: widget.controller.authApi.notificationDetail,
+          markRead: widget.controller.authApi.markNotificationRead,
+        ),
+      );
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -758,10 +770,32 @@ class _HomeShellState extends State<HomeShell> {
     ),
   );
 
+  void openNearbyProvider(Map<String, dynamic> provider) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => NearbyProviderDetailsScreen(
+            api: widget.controller.authApi,
+            language: language,
+            kind: provider['kind']?.toString() ?? 'DOCTOR',
+            providerId: provider['id']?.toString() ?? '',
+          ),
+        ),
+      );
+
+  void openNearbyMap() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => NearbyProviderScreen(
+        language: language,
+        api: widget.controller.authApi,
+        onOpenProvider: openNearbyProvider,
+      ),
+    ),
+  );
   void openRegistry(bool farms) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          RegistryScreen(controller: widget.controller, farms: farms),
+      builder: (_) => farms
+          ? FarmPlanningHome(controller: widget.controller)
+          : RegistryScreen(controller: widget.controller, farms: false),
     ),
   );
 
@@ -779,6 +813,13 @@ class _HomeShellState extends State<HomeShell> {
           english: language == AppLanguage.english,
           onBookDoctor: openDoctorProfile,
           mediaBaseUrl: AppConfig.apiBaseUrl,
+          onNavigate: (destination) {
+            if (destination == 2) return;
+            Navigator.of(context).pop();
+            if (destination == 0) select(_AppDestination.home);
+            if (destination == 1) openTelemedicine();
+            if (destination == 3) select(_AppDestination.profile);
+          },
         ),
       ),
     );
@@ -811,6 +852,7 @@ class _HomeShellState extends State<HomeShell> {
           request: widget.controller.authApi.telemedRequest,
           download: widget.controller.authApi.telemedDownload,
           english: language == AppLanguage.english,
+          onBookDoctor: openDoctorProfile,
         ),
       ),
     );
@@ -918,6 +960,7 @@ class _HomeShellState extends State<HomeShell> {
                     EnterpriseServices(
                       language: language,
                       onDoctors: openDoctors,
+                      onNearbyMap: openNearbyMap,
                       api: widget.controller.authApi,
                     ),
                     EnterpriseInbox(

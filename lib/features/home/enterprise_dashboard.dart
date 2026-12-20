@@ -631,11 +631,13 @@ class EnterpriseServices extends StatelessWidget {
   const EnterpriseServices({
     required this.language,
     required this.onDoctors,
+    required this.onNearbyMap,
     required this.api,
     super.key,
   });
   final AppLanguage language;
   final VoidCallback onDoctors;
+  final VoidCallback onNearbyMap;
   final AuthApi api;
   @override
   Widget build(BuildContext context) => _DashboardScroll(
@@ -749,6 +751,23 @@ class EnterpriseServices extends StatelessWidget {
           ],
         ),
       ),
+      const SizedBox(height: 12),
+      _DashboardPanel(
+        child: _DashboardAction(
+          icon: Icons.map_outlined,
+          title: _authCopy(
+            language,
+            'কাছাকাছি সেবাদাতার মানচিত্র',
+            'Nearby Service Providers Map',
+          ),
+          subtitle: _authCopy(
+            language,
+            'আপনার এলাকার সক্রিয় সেবাদাতা দেখুন',
+            'View active providers near your selected area',
+          ),
+          onTap: onNearbyMap,
+        ),
+      ),
     ],
   );
 }
@@ -856,149 +875,6 @@ class _RecentActivityState extends State<_RecentActivity> {
         ),
       );
     },
-  );
-}
-
-class DoctorDirectory extends StatefulWidget {
-  const DoctorDirectory({required this.language, required this.api, super.key});
-  final AppLanguage language;
-  final AuthApi api;
-  @override
-  State<DoctorDirectory> createState() => _DoctorDirectoryState();
-}
-
-class _DoctorDirectoryState extends State<DoctorDirectory> {
-  List<Map<String, dynamic>> doctors = [];
-  bool loading = false;
-  bool failed = false;
-  bool more = false;
-  String copy(String bn, String en) => _authCopy(widget.language, bn, en);
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  Future<void> load({bool next = false}) async {
-    if (loading) return;
-    setState(() {
-      loading = true;
-      failed = false;
-    });
-    try {
-      final data = await widget.api.doctorDirectory(
-        offset: next ? doctors.length : 0,
-      );
-      final list = data['doctors'];
-      final pagination = data['pagination'];
-      if (list is! List ||
-          pagination is! Map ||
-          pagination['hasMore'] is! bool) {
-        throw const FormatException('Invalid directory.');
-      }
-      final parsed = list
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
-      if (!mounted) return;
-      setState(() {
-        doctors = next ? [...doctors, ...parsed] : parsed;
-        more = pagination['hasMore'] as bool;
-        loading = false;
-      });
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          loading = false;
-          failed = true;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(T.of(widget.language, 'vet'))),
-    body: RefreshIndicator(
-      onRefresh: () => load(),
-      child: _DashboardScroll(
-        children: [
-          Text(
-            copy('ডাক্তারদের তালিকা', 'Doctor directory'),
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 16),
-          if (loading && doctors.isEmpty)
-            const Center(child: CircularProgressIndicator()),
-          if (failed)
-            _DashboardError(
-              language: widget.language,
-              onRetry: () => load(next: doctors.isNotEmpty),
-            ),
-          if (!loading && !failed && doctors.isEmpty)
-            _DashboardPanel(
-              child: Text(
-                copy('এখন কোনো ডাক্তার পাওয়া যায়নি।', 'No doctors found.'),
-              ),
-            ),
-          for (final doctor in doctors) ...[
-            _DashboardPanel(
-              onTap: doctor['id'] is String
-                  ? () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => DoctorProfileScreen(
-                          api: widget.api,
-                          language: widget.language,
-                          doctorId: doctor['id'] as String,
-                        ),
-                      ),
-                    )
-                  : null,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          doctor['name'] is String
-                              ? doctor['name'] as String
-                              : T.of(widget.language, 'doctor'),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                  if (doctor['degreeOrQualification'] is String) ...[
-                    const SizedBox(height: 4),
-                    Text(doctor['degreeOrQualification'] as String),
-                  ],
-                  if (doctor['areaText'] is String &&
-                      (doctor['areaText'] as String).isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on_outlined, size: 20),
-                        const SizedBox(width: 4),
-                        Expanded(child: Text(doctor['areaText'] as String)),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (more)
-            OutlinedButton(
-              onPressed: loading ? null : () => load(next: true),
-              child: Text(copy('আরও দেখুন', 'Load more')),
-            ),
-          if (loading && doctors.isNotEmpty)
-            const Center(child: CircularProgressIndicator()),
-        ],
-      ),
-    ),
   );
 }
 
@@ -1188,15 +1064,31 @@ class _EnterpriseInboxState extends State<EnterpriseInbox> {
                 english: language == AppLanguage.english,
                 onOpen: () async {
                   final n = item.notification!;
-                  await Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => PraniNotificationDetail(item: n, english: language == AppLanguage.english),
-                  ));
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PraniNotificationDetail(
+                        item: n,
+                        english: language == AppLanguage.english,
+                      ),
+                    ),
+                  );
                   if (!mounted || n.read || n.id.isEmpty) return;
                   try {
                     await widget.controller.authApi.markNotificationRead(n.id);
                     if (mounted) await load();
                   } catch (_) {
-                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(copy('পড়া হিসেবে চিহ্নিত করা যায়নি।', 'Could not mark as read.'))));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            copy(
+                              'পড়া হিসেবে চিহ্নিত করা যায়নি।',
+                              'Could not mark as read.',
+                            ),
+                          ),
+                        ),
+                      );
+                    }
                   }
                 },
               ),

@@ -7,7 +7,7 @@
 `/onboarding`, `/login`, `/register`, `/otp`, `/forgot-password`, legal/consent.
 
 ## Auth shell
-Four primary destinations retained from reference: Home, Services, Inbox, Settings. Use GoRouter `StatefulShellRoute` only after route contracts are stable.
+The existing shell uses Home, Services, Inbox and Settings. The farm workflow uses AppController, AuthApi and Navigator routes. Section and animal IDs are passed to the relevant screens. A member opens only sections returned by the authorized API.
 
 - Home: dashboard, animals/farms, AI, feed, analytics, marketplace concept.
 - Services: provider discovery, booking, service categories, request history.

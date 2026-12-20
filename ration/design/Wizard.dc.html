@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>উইজার্ড ধাপ ৫</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.row{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;background:#fff;border:1px solid #E3E9E5;border-radius:12px;cursor:pointer}
+.row.on{border:2px solid #0B6B57;background:#F1FAF6;padding:7px 15px}
+.row input{width:24px;height:24px;accent-color:#0B6B57;flex:none}
+.chip{display:inline-flex;gap:4px;align-items:center;padding:2px 10px;border-radius:999px;font-size:12px;line-height:18px;font-weight:600}
+</style>
+</helmet>
+<div style="width:390px;height:1000px;box-sizing:border-box;background:#F6F8F6;font-family:'Noto Sans Bengali',sans-serif;color:#17211D;display:flex;flex-direction:column">
+  <header style="padding:16px 16px 12px;background:#fff;border-bottom:1px solid #E3E9E5;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:8px">
+      <a href="#" aria-label="পেছনে" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;margin-left:-12px;color:#17211D"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <div style="display:flex;flex-direction:column"><h1 style="margin:0;font-size:18px;line-height:26px;font-weight:700">রেশন তৈরি</h1><span style="font-size:14px;line-height:20px;color:#5D6B65">ধাপ ৫ / ৯ — কাঁচা ঘাস ও সাইলেজ</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px" role="img" aria-label="৯ ধাপের ৫ম ধাপ">
+      <i style="height:6px;border-radius:3px;background:#0B6B57"></i><i style="height:6px;border-radius:3px;background:#0B6B57"></i><i style="height:6px;border-radius:3px;background:#0B6B57"></i><i style="height:6px;border-radius:3px;background:#0B6B57"></i><i style="height:6px;border-radius:3px;background:#F2A93B"></i><i style="height:6px;border-radius:3px;background:#D5DED9"></i><i style="height:6px;border-radius:3px;background:#D5DED9"></i><i style="height:6px;border-radius:3px;background:#D5DED9"></i><i style="height:6px;border-radius:3px;background:#D5DED9"></i>
+    </div>
+  </header>
+
+  <main style="flex:1;padding:16px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;gap:12px;align-items:center;padding:12px;background:#fff;border:1px solid #E3E9E5;border-radius:12px">
+      <div style="width:48px;height:48px;border-radius:24px;background:#D8F3E8;color:#0B6B57;display:flex;align-items:center;justify-content:center;flex:none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c0-2 2-4 5-4h6l3 2v5c0 2-1 3-3 3v4h-3v-4h-4v4H5v-5c-1-1-1-3-1-5z"/><path d="M7 5L6 2M15 5l1-3"/></svg></div>
+      <div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:16px;line-height:24px;font-weight:600">টেস্ট গাভী ১</b><span style="font-size:14px;line-height:20px;color:#5D6B65">দুধেল · ৪২০ কেজি · দুধ ৮ লিটার</span><span style="font-size:12px;line-height:18px;color:#5D6B65">ওজন ৩ দিন আগে মাপা</span></div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:flex-start;padding:12px;background:#E6EEF8;border-radius:12px;color:#173F6E">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg>
+      <span style="font-size:14px;line-height:20px">দুধেল গাভীর জন্য কাঁচা ঘাস বা সাইলেজ এবং শুকনো খড় — দুটোই লাগবে। অন্তত একটি ঘাস বাছুন।</span>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:18px;line-height:26px;font-weight:600">আপনার কাছে কোনটি আছে?</h2>
+      <label class="row on"><input type="checkbox" checked><span style="flex:1;display:flex;flex-direction:column;min-width:0"><b style="font-size:16px;line-height:24px;font-weight:600">নেপিয়ার ঘাস</b><span style="font-size:14px;line-height:20px;color:#5D6B65">কাঁচা ঘাস</span></span><span class="chip" style="background:#D8F3E8;color:#0B6B57"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>নিজের আছে</span></label>
+      <label class="row"><input type="checkbox"><span style="flex:1;display:flex;flex-direction:column;min-width:0"><b style="font-size:16px;line-height:24px;font-weight:600">পারা ঘাস</b><span style="font-size:14px;line-height:20px;color:#5D6B65">কাঁচা ঘাস</span></span></label>
+      <label class="row"><input type="checkbox"><span style="flex:1;display:flex;flex-direction:column;min-width:0"><b style="font-size:16px;line-height:24px;font-weight:600">জার্মান ঘাস</b><span style="font-size:14px;line-height:20px;color:#5D6B65">কাঁচা ঘাস</span></span></label>
+      <label class="row on"><input type="checkbox" checked><span style="flex:1;display:flex;flex-direction:column;min-width:0"><b style="font-size:16px;line-height:24px;font-weight:600">ভুট্টার সাইলেজ</b><span style="font-size:14px;line-height:20px;color:#5D6B65">সাইলেজ · ৳ ৮ প্রতি কেজি</span></span><span class="chip" style="background:#E6EEF8;color:#245B9E"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h3l2 12h10l2-9H7"/></svg>কিনব</span></label>
+      <label class="row"><input type="checkbox"><span style="flex:1;display:flex;flex-direction:column;min-width:0"><b style="font-size:16px;line-height:24px;font-weight:600">ভুট্টা গাছ (সবুজ)</b><span style="font-size:14px;line-height:20px;color:#5D6B65">কাঁচা ঘাস</span></span></label>
+      <a href="#" style="min-height:48px;display:flex;align-items:center;gap:8px;color:#0B6B57;font-size:16px;font-weight:600;text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>তালিকায় নেই এমন খাবার যোগ করুন</a>
+    </div>
+  </main>
+
+  <footer style="padding:12px 16px 20px;background:#fff;border-top:1px solid #E3E9E5;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:14px;line-height:20px;color:#5D6B65">বাছাই করা:</span><span class="chip" style="background:#D8F3E8;color:#0B6B57;font-size:14px;line-height:20px">নেপিয়ার ঘাস</span><span class="chip" style="background:#D8F3E8;color:#0B6B57;font-size:14px;line-height:20px">ভুট্টার সাইলেজ</span></div>
+    <div style="display:grid;grid-template-columns:1fr 2fr;gap:12px">
+      <button style="min-height:48px;border:2px solid #0B6B57;border-radius:12px;background:#fff;color:#0B6B57;font:600 16px 'Noto Sans Bengali',sans-serif">আগের ধাপ</button>
+      <button style="min-height:48px;border:0;border-radius:12px;background:#0B6B57;color:#fff;font:600 16px 'Noto Sans Bengali',sans-serif">পরের ধাপ</button>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

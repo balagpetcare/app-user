@@ -29,7 +29,7 @@ environment:
 # versions available, run `flutter pub outdated`.
 dependencies:
   telemed_mobile:
-    path: ../packages/telemed_mobile
+    path: packages/telemed_mobile
   flutter:
     sdk: flutter
   flutter_secure_storage: 9.2.4

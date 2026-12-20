@@ -1,0 +1,315 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../auth/auth_api.dart' show ApiException;
+
+import '../data/ration_api.dart';
+import '../data/ration_errors.dart';
+import '../models/ration_models.dart';
+
+class RationController extends ChangeNotifier {
+  RationController(this.api, this.session, this.userId) : _owner = userId() {
+    session.addListener(_sessionChanged);
+  }
+  final RationApi api;
+  final Listenable session;
+  final String? Function() userId;
+  String? _owner;
+  int _generation = 0;
+  bool _disposed = false;
+  bool busy = false;
+  bool weightJump = false;
+  RationFailure? failure;
+  List<Json> animals = [];
+  List<FeedIngredient> catalogue = [];
+  FarmFeedList? library;
+  Json? animal, weight;
+  RationResult? result;
+  int step = 1;
+  String purpose = 'DAIRY', breed = 'CROSSBRED';
+  double? milk, fat, gestation, age, gain;
+  final selected = <String>{};
+  final excluded = <String>{};
+  final own = <String>{};
+  final prices = <String, double>{};
+  final customFeeds = <Json>[];
+
+  void _emit() {
+    if (!_disposed) notifyListeners();
+  }
+
+  void update() => _emit();
+  void _sessionChanged() {
+    if (_owner == userId()) return;
+    _owner = userId();
+    _generation++;
+    busy = false;
+    weightJump = false;
+    failure = null;
+    animals = [];
+    catalogue = [];
+    library = null;
+    animal = null;
+    weight = null;
+    result = null;
+    step = 1;
+    purpose = 'DAIRY';
+    breed = 'CROSSBRED';
+    milk = null;
+    fat = null;
+    gestation = null;
+    age = null;
+    gain = null;
+    selected.clear();
+    excluded.clear();
+    own.clear();
+    prices.clear();
+    customFeeds.clear();
+    _emit();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    session.removeListener(_sessionChanged);
+    super.dispose();
+  }
+
+  Future<T?> run<T>(Future<T> Function() work) async {
+    if (busy || _owner == null) return null;
+    final generation = _generation, owner = _owner;
+    bool valid() =>
+        !_disposed && generation == _generation && owner == userId();
+    busy = true;
+    failure = null;
+    _emit();
+    try {
+      final value = await work();
+      return valid() ? value : null;
+    } catch (e) {
+      if (valid()) failure = RationFailure.from(e);
+      rethrow;
+    } finally {
+      if (valid()) {
+        busy = false;
+        _emit();
+      }
+    }
+  }
+
+  Future<void> load() async {
+    try {
+      final data = await run(
+        () async => (
+          await api.animals(),
+          await api.ingredients(),
+          await api.farmList(),
+        ),
+      );
+      if (data == null) return;
+      animals = data.$1;
+      catalogue = data.$2;
+      library = data.$3;
+      selected
+        ..clear()
+        ..addAll(library!.allCodes);
+      customFeeds
+        ..clear()
+        ..addAll(library!.custom);
+      own
+        ..clear()
+        ..addAll(stringsOf(library!.raw['own']));
+      prices
+        ..clear()
+        ..addEntries(
+          objectOf(library!.raw['prices']).entries
+              .where((e) => numberOf(e.value) != null)
+              .map((e) => MapEntry(e.key, numberOf(e.value)!)),
+        );
+      _emit();
+    } catch (_) {
+      /* failure is exposed to the view */
+    }
+  }
+
+  String? get animalId => textOf(animal?['id']);
+  String get animalName =>
+      textOf(animal?['name']) ?? textOf(animal?['tagNumber']) ?? animalId ?? '';
+  RationRequest get request => RationRequest(
+    animalId!,
+    RationAnimalInput(
+      purpose: purpose,
+      breedGroup: breed,
+      milkKgPerDay: purpose == 'DAIRY' ? milk : null,
+      milkFatPercent: purpose == 'DAIRY' ? fat : null,
+      gestationDay: purpose == 'DRY_PREGNANT' ? gestation : null,
+      ageMonths: age,
+      targetAdgKg: purpose == 'FATTENING' || purpose == 'GROWING' ? gain : null,
+    ),
+    excludedCodes: excluded.toList(),
+  );
+  List<String> get usableCodes => selected
+      .where(
+        (code) =>
+            !excluded.contains(code) &&
+            !(library?.unavailable.contains(code) ?? false),
+      )
+      .toList();
+  bool inGroup(String? group, int page) => switch (page) {
+    5 => group == 'GREEN_FODDER' || group == 'SILAGE',
+    6 => group == 'DRY_ROUGHAGE',
+    7 =>
+      group == 'ENERGY_CONCENTRATE' ||
+          group == 'PROTEIN_CONCENTRATE' ||
+          group == 'BYPRODUCT',
+    8 => group == 'COMPOUND_FEED' || group == 'MINERAL' || group == 'ADDITIVE',
+    _ => false,
+  };
+  bool hasGroup(int page) => catalogue.any(
+    (f) => usableCodes.contains(f.code) && inGroup(f.group, page),
+  );
+  void includeFeed(String code, bool include) {
+    if (include) {
+      selected.add(code);
+      excluded.remove(code);
+    } else if (library?.allCodes.contains(code) == true) {
+      excluded.add(code);
+    } else {
+      selected.remove(code);
+    }
+    _emit();
+  }
+
+  void go(int value) {
+    step = value;
+    failure = null;
+    _emit();
+  }
+
+  Future<void> chooseAnimal(Json value) async {
+    if (animalId != value['id']) excluded.clear();
+    animal = value;
+    weight = null;
+    result = null;
+    _emit();
+    await readWeight();
+  }
+
+  Future<void> readWeight() async {
+    final id = animalId;
+    if (id == null) return;
+    try {
+      final data = await run(
+        () => api.weight(id, fattening: purpose == 'FATTENING'),
+      );
+      if (data != null && animalId == id) {
+        weight = objectOf(data['current']);
+        _emit();
+      }
+    } catch (_) {}
+  }
+
+  Future<bool> recordWeight(double kg, {bool acknowledge = false}) async {
+    final id = animalId;
+    if (id == null) return false;
+    try {
+      weightJump = false;
+      final data = await run(
+        () => acknowledge
+            ? api.auth.confirmAnimalWeight(id, kg)
+            : api.weight(id, kg: kg),
+      );
+      if (data == null || animalId != id) return false;
+      weight = objectOf(data['current']);
+      _emit();
+      return weight?['status'] == 'OK';
+    } catch (e) {
+      weightJump = e is ApiException && e.code == 'WEIGHT_JUMP';
+      return false;
+    }
+  }
+
+  Future<bool> persistLibrary() async {
+    final previous = library;
+    if (previous == null) return false;
+    final codes = selected.where((c) => !c.startsWith('CUSTOM_')).toList();
+    final all = selected.toSet();
+    final raw = <String, dynamic>{
+      ...previous.toJson(),
+      'codes': codes,
+      'custom': customFeeds.where((c) => all.contains(c['code'])).toList(),
+      'prices': {
+        for (final e in prices.entries)
+          if (codes.contains(e.key)) e.key: e.value,
+      },
+      'own': own.where(all.contains).toList(),
+      'buy': [
+        ...stringsOf(previous.raw['buy'])
+            .where((c) => all.contains(c) && !own.contains(c)),
+        ...codes.where(
+          (c) => !previous.allCodes.contains(c) && !own.contains(c),
+        ),
+      ],
+      for (final key in ['preferred', 'limited', 'unavailable'])
+        key: stringsOf(previous.raw[key]).where(all.contains).toList(),
+    };
+    try {
+      final data = await run(
+        () => api.saveFarmList(FarmFeedList.fromJson(raw)),
+      );
+      if (data == null) return false;
+      library = data;
+      _emit();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> calculate() async {
+    if (usableCodes.isEmpty || excluded.length > 40) {
+      failure = const RationFailure(
+        'ব্যবহারযোগ্য খাবার বাছাই করুন অথবা বাদ দেওয়া খাবারের সংখ্যা কমান।',
+        'Choose usable feeds or reduce the number of excluded feeds.',
+        RationRecovery.validation,
+      );
+      _emit();
+      return false;
+    }
+    if (!await persistLibrary() || animalId == null) return false;
+    try {
+      final data = await run(() => api.calculate(request));
+      if (data == null) return false;
+      result = data;
+      _emit();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> addAndCalculate(List<String> codes) async {
+    try {
+      final data = await run(() => api.addFeeds(codes));
+      if (data == null) return false;
+      library = data;
+      selected
+        ..clear()
+        ..addAll(data.allCodes);
+      return await calculate();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> save(
+    RationTier tier, {
+    Json? emergency,
+    bool draft = false,
+  }) async {
+    final response = await run(
+      () => api.save(request, tier, emergency: emergency, draft: draft),
+    );
+    if (response == null) throw StateError('Session changed');
+  }
+}

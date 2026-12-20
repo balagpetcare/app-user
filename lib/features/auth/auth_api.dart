@@ -33,6 +33,8 @@ class AuthApi {
   final _catalogRequests = <String, Future<Map<String, dynamic>>>{};
   String? _catalogSession;
 
+  void dispose() => _client.close(force: true);
+
   void _clearCatalogCache() {
     _catalogSession = null;
     _catalogCache.clear();
@@ -40,7 +42,7 @@ class AuthApi {
   }
 
   Uri _uri(String path) => Uri.parse(
-    path.startsWith('/api/telemed/')
+    path.startsWith('/api/telemed/') || path.startsWith('/discovery/')
         ? '$baseUrl$path'
         : '$baseUrl/api/mobile$path',
   );
@@ -97,12 +99,34 @@ class AuthApi {
         }
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final error = decoded is Map && decoded['error'] is Map
-            ? decoded['error']['message']
+        // Two error shapes exist in this backend: most routes nest { error: { code, message } },
+        // but the telemed module (calls, appointments, chat, instant consultations) replies flat:
+        // { error: 'CODE', message: '...' }. Handle both so telemed error codes (e.g. DOCTOR_BUSY)
+        // actually reach the UI instead of always falling back to a generic message.
+        final errorField = decoded is Map ? decoded['error'] : null;
+        final nestedMessage = errorField is Map ? errorField['message'] : null;
+        final flatMessage = decoded is Map ? decoded['message'] : null;
+        final message = nestedMessage is String
+            ? nestedMessage
+            : flatMessage is String
+            ? flatMessage
+            : null;
+        final code = errorField is Map && errorField['code'] is String
+            ? errorField['code'] as String
+            : errorField is String
+            ? errorField
+            : null;
+        final rawDetails = errorField is Map ? errorField['details'] : null;
+        final details = rawDetails is Map
+            ? Map<String, dynamic>.from(rawDetails)
+            : decoded is Map && decoded['details'] is Map
+            ? Map<String, dynamic>.from(decoded['details'] as Map)
             : null;
         throw ApiException(
-          error is String ? error : 'Request failed (${response.statusCode}).',
+          message ?? 'Request failed (${response.statusCode}).',
           statusCode: response.statusCode,
+          code: code,
+          details: details,
         );
       }
       return decoded;
@@ -390,17 +414,25 @@ class AuthApi {
         '/feed/today',
         '/feed/section-formula',
         '/feed/store',
+        '/feed/pd-products',
       },
       'PUT': {'/feed/farm-list', '/feed/store/item'},
       'POST': {
         '/feed/analyze',
+        '/feed/rations',
+        '/feed/farm-list/add',
+        '/feed/draft',
         '/feed/section-formula',
         '/feed/today',
         '/feed/store/ledger',
         '/feed/plan',
       },
     };
-    if (allowed[method]?.contains(route) != true) {
+    final planRead = method == 'GET' &&
+        RegExp(r'^/feed/plan/[A-Za-z0-9_-]+(?:/nutrition)?$').hasMatch(route);
+    final productRead = method == 'GET' &&
+        RegExp(r'^/feed/pd-products/[A-Za-z0-9_-]+$').hasMatch(route);
+    if (allowed[method]?.contains(route) != true && !planRead && !productRead) {
       throw ArgumentError('Unsupported feed route.');
     }
     final path = Uri(
@@ -429,20 +461,100 @@ class AuthApi {
           );
   }
 
+  Future<Map<String, dynamic>> confirmAnimalWeight(String id, double kg) =>
+      _authenticatedObject(
+        'POST',
+        '/animals/${Uri.encodeComponent(id)}/weight',
+        body: {'method': 'KNOWN', 'weightKg': kg, 'acknowledgeJump': true},
+      );
+
   Future<Map<String, dynamic>> notifications({
     int offset = 0,
     int limit = 20,
   }) =>
       _authenticatedObject('GET', '/notifications?limit=$limit&offset=$offset');
 
-  Future<Map<String, dynamic>> doctorDirectory({int offset = 0}) async =>
-      authObject(
-        await _request(
-          'GET',
-          '/providers/doctors?limit=20&offset=$offset',
-          retry: false,
-        ),
+  Future<Map<String, dynamic>> bookingLocation(String id) =>
+      _authenticatedObject(
+        'GET',
+        '/bookings/${Uri.encodeComponent(id)}/location',
       );
+
+  Future<Map<String, dynamic>> nearbyProviders({
+    required double lat,
+    required double lng,
+    required String kind,
+    double radiusKm = 30,
+    double? north,
+    double? south,
+    double? east,
+    double? west,
+    String? category,
+    String? areaId,
+    int page = 1,
+  }) => _authenticatedObject(
+    'GET',
+    Uri(
+      path: '/discovery/providers/nearby',
+      queryParameters: {
+        'lat': '$lat',
+        'lng': '$lng',
+        'kind': kind,
+        'radiusKm': '$radiusKm',
+        'page': '$page',
+        'limit': '30',
+        'north': ?north?.toString(),
+        'south': ?south?.toString(),
+        'east': ?east?.toString(),
+        'west': ?west?.toString(),
+        'category': ?category,
+        'areaId': ?areaId,
+      },
+    ).toString(),
+  );
+
+  Future<Map<String, dynamic>> discoveryProvider({
+    required String kind,
+    required String id,
+    String? areaId,
+  }) => _authenticatedObject(
+    'GET',
+    Uri(
+      path: '/discovery/providers/$kind/${Uri.encodeComponent(id)}',
+      queryParameters: {'areaId': ?areaId},
+    ).toString(),
+  );
+  Future<Map<String, dynamic>> doctorDirectory({
+    int offset = 0,
+    int limit = 20,
+    String? areaId,
+    String? animalType,
+    String? serviceCategoryId,
+    bool? homeVisit,
+    bool? emergency,
+    bool? onlineConsultation,
+  }) async {
+    final path = Uri(
+      path: '/providers/doctors',
+      queryParameters: {
+        'limit': '$limit',
+        'offset': '$offset',
+        'areaId': ?areaId,
+        'animalType': ?animalType,
+        'serviceCategoryId': ?serviceCategoryId,
+        'homeVisit': ?homeVisit?.toString(),
+        'emergency': ?emergency?.toString(),
+        'onlineConsultation': ?onlineConsultation?.toString(),
+      },
+    ).toString();
+    return authObject(await _request('GET', path, retry: false));
+  }
+
+  Future<Map<String, dynamic>> serviceCategories() async =>
+      authObject(await _request('GET', '/service-categories', retry: false));
+
+  Future<Map<String, dynamic>> animalCatalog() =>
+      _authenticatedObject('GET', '/api/telemed/animal-catalog');
 
   Future<Map<String, dynamic>> discoverDoctorServices({
     required String species,
@@ -472,6 +584,41 @@ class AuthApi {
           queryParameters: {'q': query},
         ).toString(),
       );
+
+  Future<Map<String, dynamic>> farmDiscoveryLocations(
+    String level, {
+    String? parentId,
+  }) => _authenticatedObject(
+    'GET',
+    Uri(
+      path: '/doctor-discovery/locations',
+      queryParameters: {'level': level, 'parentId': ?parentId},
+    ).toString(),
+  );
+
+  Future<Map<String, dynamic>> farmAreaPreview(String species, String areaId) =>
+      _authenticatedObject(
+        'POST',
+        '/doctor-discovery/area-preview',
+        body: {'species': species, 'areaId': areaId},
+      );
+
+  Future<Map<String, dynamic>> discoverDoctorProviders({
+    required String species,
+    String? areaId,
+    double? lat,
+    double? lng,
+  }) => _authenticatedObject(
+    'POST',
+    '/doctor-discovery',
+    body: {
+      'view': 'PROVIDERS',
+      'species': species,
+      'areaId': ?areaId,
+      'lat': ?lat,
+      'lng': ?lng,
+    },
+  );
 
   Future<Map<String, dynamic>> discoveryCatalog(
     String species,
@@ -581,8 +728,93 @@ class AuthApi {
     return _authenticatedObject('POST', '/$collection', body: body);
   }
 
+  Future<Map<String, dynamic>> planningRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) {
+    final uri = Uri.parse(path);
+    final p = uri.path;
+    const id = r'[A-Za-z0-9_-]+';
+    final farm = '/farm-ops/farms/$id';
+    final animal = '/animals/$id';
+    final allowed = <String, List<String>>{
+      'GET': [
+        r'/site',
+        r'/farm-types',
+        r'/farm-ops/my-farms',
+        r'/animal-identifiers/search',
+        '/vaccination/animals/$id/history-options',
+        '/(vaccination|deworming)/animals/$id/setup',
+        r'/vaccination/groups',
+        '/deworming/animals/$id/history',
+        '$animal/profile',
+        '$farm/(dashboard|alerts|animals|tasks|daily|requests|ledger|day-close|sheds|rations|payroll|members|profile|care-schedule)',
+        '$farm/animals/$id/(profile|stage-history|reproduction)',
+      ],
+      'POST': [
+        r'/site/sections',
+        r'/health/history',
+        r'/treatments',
+        r'/milk',
+        '/(vaccination|deworming)/animals/$id/events',
+        '$animal/(identifiers|photos)',
+        '$farm/(tasks|daily|requests|ledger|day-close|sheds|sheds/assign|members)',
+        '$farm/tasks/$id/done',
+        '$farm/requests/$id/decide',
+        '$farm/animals/$id/(stage|reproduction)',
+        '$farm/payroll/$id/(attendance|pay)',
+      ],
+      'PUT': [
+        r'/site',
+        '$farm/(profile|sheds/$id|payroll/$id/salary)',
+        '/care/animals/$id/checkin',
+        '/(vaccination|deworming)/animals/$id/setup',
+      ],
+      'PATCH': [animal],
+      'DELETE': [
+        '/(vaccination|deworming)/records/$id',
+        '$animal/identifiers/$id',
+        '$farm/(daily|ledger|requests|members)/$id',
+        '$farm/animals/$id/stage-history/$id',
+        '$farm/tasks/$id',
+      ],
+    };
+    if (uri.hasScheme ||
+        uri.hasAuthority ||
+        uri.hasFragment ||
+        allowed[method]?.any((pattern) => RegExp('^$pattern\$').hasMatch(p)) !=
+            true) {
+      throw ArgumentError('Unsupported planning route.');
+    }
+    return _authenticatedObject(method, path, body: body);
+  }
+
   Future<String> uploadAnimalPhoto(List<int> bytes, String mime) async =>
       await _uploadImage(bytes, mime, purpose: 'ANIMAL_PHOTO') as String;
+
+  Future<Uint8List?> animalPhoto(String path) async {
+    if (!RegExp(r'^/api/mobile/uploads/[A-Za-z0-9_-]+$').hasMatch(path) ||
+        baseUrl.isEmpty ||
+        _transport != null) {
+      return null;
+    }
+    final token = await storage.readAccessToken();
+    if (token == null) return null;
+    final request = await _client
+        .getUrl(Uri.parse(baseUrl + path))
+        .timeout(const Duration(seconds: 10));
+    request.followRedirects = false;
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final response = await request.close().timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) return null;
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.timeout(const Duration(seconds: 15))) {
+      if (bytes.length + chunk.length > 7 * 1024 * 1024) return null;
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  }
 
   Future<AuthUser> updateProfilePhoto(List<int> bytes, String mime) async =>
       AuthUser.fromJson(await _uploadImage(bytes, mime));
@@ -714,9 +946,11 @@ class AuthApi {
 }
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.code, this.details});
   final String message;
   final int? statusCode;
+  final String? code;
+  final Map<String, dynamic>? details;
   @override
   String toString() => message;
 }

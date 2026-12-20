@@ -24,3 +24,7 @@ Bottom navigation capped at five destinations: Home, My Animals, Care, Bookings,
 ## States
 
 Loading: skeleton for longer reads, progress for short actions. Empty: explain no records and show valid create/browse action. Error: safe message, retry, preserve form inputs. Offline: clearly state unavailable; serve only approved safe cached reads with timestamp. Permission denied: explain reason and provide alternate path; no repeated prompt loop. Unauthorized: clear local session and sign-in. Forbidden/not found/conflict: do not infer success; refresh server state.
+
+## Farm planning update
+
+The farmer app opens the farm site, section operations, animal profile and care schedules through Navigator. Roles control visible actions and the backend enforces access. Loading, empty, retry and signed-out states are supported. See [progress](../cattle-profile-farm-planning-progress.md) for visual evidence and remaining gaps.

@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Auth/OTP | `/api/mobile/auth/*`, `/api/auth/*` | Yes | Plan |
 | Home/dashboard | `/api/mobile/me`, `/api/mobile/profile/dashboard-context` | Yes | Plan |
-| Animals/livestock/farms | `/api/mobile/animals`, `/livestock`, `/farms`, `/batches` | Yes | Plan |
+| Animals/livestock/farms | `/api/mobile/site`, `/animals`, `/farm-ops/farms/:id` | Yes | Implemented in app; staging verification pending |
 | Health/vaccine/deworming/treatment | `/api/mobile/health`, `/vaccines`, `/vaccination`, `/deworming`, `/treatments` | Yes | Plan |
 | Doctors/providers | `/api/mobile/providers/doctors`, `/technicians` | Yes | Plan |
 | Booking/service requests | `/api/mobile/bookings`, `/service-requests` | Yes | Plan |

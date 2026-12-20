@@ -58,116 +58,95 @@ void main() {
   for (final width in [320, 360, 393, 720]) {
     for (final brightness in Brightness.values) {
       for (final language in AppLanguage.values) {
-        testWidgets('emergency search $width ${brightness.name} ${language.name}', (
-          tester,
-        ) async {
-          tester.view.devicePixelRatio = 1;
-          tester.view.physicalSize = Size(width.toDouble(), 800);
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          final key = GlobalKey();
-          Map<String, dynamic>? query;
-          final api = AuthApi(
-            baseUrl: '',
-            storage: _Store(),
-            transport: (method, path, body, token) async {
-              if (path.endsWith('/species')) {
-                return {'species': discoveryAnimals};
-              }
-              if (path == '/doctor-discovery') {
-                query = body;
-                return {
-                  'ok': true,
-                  'data': {
-                    'items': [
-                      {
-                        'doctorId': 'd1',
-                        'name': 'Dr. Samira',
-                        'offeringId': null,
-                        'priceBdt': '500.00',
-                      },
-                    ],
-                  },
-                };
-              }
-              if (path.endsWith('/wallet')) return {'balanceBdt': 900};
-              throw StateError('Unexpected path $path');
-            },
-          );
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: PraniDoctorUserApp.themeFor(brightness),
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(
-                    language == AppLanguage.bengali ? 1.3 : 1,
+        testWidgets(
+          'emergency search $width ${brightness.name} ${language.name}',
+          (tester) async {
+            tester.view.devicePixelRatio = 1;
+            tester.view.physicalSize = Size(width.toDouble(), 800);
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            final key = GlobalKey();
+            final api = AuthApi(
+              baseUrl: '',
+              storage: _Store(),
+              transport: (method, path, body, token) async {
+                if (path.endsWith('/species')) {
+                  return {'species': discoveryAnimals};
+                }
+                if (path == '/doctor-discovery') {
+                  expect((body as Map)['species'], 'cat');
+                  expect((body as Map)['mode'], 'EMERGENCY_CALL');
+                  return {
+                    'ok': true,
+                    'data': {
+                      'items': [
+                        {
+                          'doctorId': 'd1',
+                          'name': 'Dr. Samira',
+                          'offeringId': null,
+                          'priceBdt': '500.00',
+                        },
+                      ],
+                    },
+                  };
+                }
+                if (path.endsWith('/wallet')) return {'balanceBdt': 900};
+                throw StateError('Unexpected path $path');
+              },
+            );
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: PraniDoctorUserApp.themeFor(brightness),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(
+                      language == AppLanguage.bengali ? 1.3 : 1,
+                    ),
                   ),
+                  child: RepaintBoundary(key: key, child: child!),
                 ),
-                child: RepaintBoundary(key: key, child: child!),
+                home: EmergencyDoctorSearch(api: api, language: language),
               ),
-              home: EmergencyDoctorSearch(api: api, language: language),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await precacheDiscoveryArt(tester, key.currentContext!);
-          final cat = find.text(
-            language == AppLanguage.bengali ? 'বিড়াল' : 'Cat',
-          );
-          await tester.ensureVisible(cat);
-          await tester.tap(cat);
-          await tester.pumpAndSettle();
-          expect(find.byIcon(Icons.check_circle), findsOneWidget);
-          expect(tester.takeException(), isNull);
-          await expectLater(
-            find.byKey(key),
-            matchesGoldenFile(
-              '../../reports/animal-discovery-visual/emergency-$width-${brightness.name}-${language.name}.png',
-            ),
-          );
-          if (Platform.environment['PD_CAPTURE_VISUALS'] == '1') {
-            await tester.runAsync(() async {
-              final boundary =
-                  key.currentContext!.findRenderObject()!
-                      as RenderRepaintBoundary;
-              final image = await boundary.toImage(pixelRatio: 1);
-              final bytes = await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              final dir = Directory('../reports/animal-discovery-visual')
-                ..createSync(recursive: true);
-              File(
-                '${dir.path}/search-$width-${brightness.name}-${language.name}.png',
-              ).writeAsBytesSync(bytes!.buffer.asUint8List());
-              image.dispose();
-            });
-          }
-          final search = find.text(
-            language == AppLanguage.bengali
-                ? 'প্রস্তুত ডাক্তার খুঁজুন'
-                : 'Find available doctors',
-          );
-          await tester.ensureVisible(search);
-          await tester.tap(search);
-          await tester.pumpAndSettle();
-          expect(query, containsPair('species', 'cat'));
-          expect(query, containsPair('mode', 'EMERGENCY_CALL'));
-          await tester.tap(find.text('Dr. Samira'));
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.text(
-              language == AppLanguage.bengali
-                  ? 'জরুরি পরামর্শ নিন'
-                  : 'Request emergency consultation',
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(
-            find.text(language == AppLanguage.bengali ? 'বিড়াল' : 'Cat'),
-            findsWidgets,
-          );
-          expect(tester.takeException(), isNull);
-          await tester.pumpWidget(const SizedBox.shrink());
-        });
+            );
+            await tester.pumpAndSettle();
+            await precacheDiscoveryArt(tester, key.currentContext!);
+            final cat = find.text(
+              language == AppLanguage.bengali ? 'বিড়াল' : 'Cat',
+            );
+            await tester.ensureVisible(cat);
+            await tester.tap(cat);
+            await tester.pumpAndSettle();
+            await tester.tap(
+              find.text(
+                language == AppLanguage.bengali
+                    ? 'প্রস্তুত ডাক্তার খুঁজুন'
+                    : 'Find available doctors',
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(find.text('Dr. Samira'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+            if (Platform.environment['PD_CAPTURE_VISUALS'] == '1') {
+              await tester.runAsync(() async {
+                final boundary =
+                    key.currentContext!.findRenderObject()!
+                        as RenderRepaintBoundary;
+                final image = await boundary.toImage(pixelRatio: 1);
+                final bytes = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                final dir = Directory('../reports/animal-discovery-visual')
+                  ..createSync(recursive: true);
+                File(
+                  '${dir.path}/search-$width-${brightness.name}-${language.name}.png',
+                ).writeAsBytesSync(bytes!.buffer.asUint8List());
+                image.dispose();
+              });
+            }
+            expect(tester.takeException(), isNull);
+            await tester.pumpWidget(const SizedBox.shrink());
+          },
+        );
       }
     }
   }

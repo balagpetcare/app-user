@@ -35,3 +35,42 @@ All paths below are relative to `/api/mobile` and require a customer session.
 | GET | `/feed/ingredients`, `/feed/store`, `/feed/today?farmId=…`, `/feed/section-formula?farmId=…&group=…` |
 | POST | `/feed/analyze`, `/feed/plan`, `/feed/section-formula`, `/feed/today`, `/feed/store/ledger` |
 | GET, POST | `/animals/:id/weight` |
+
+## Farm planning and animal profiles
+
+All paths are relative to /api/mobile. The site and farm-ops APIs share section and animal records.
+
+| Method | Path |
+|---|---|
+| GET, PUT | /site |
+| POST | /site/sections |
+| GET | /farm-ops/my-farms |
+| GET | /farm-ops/farms/:id/dashboard, /alerts, /animals, /tasks, /daily, /requests, /ledger, /day-close, /sheds, /rations, /payroll, /members, /profile |
+| GET | /animals/:id/profile, /farm-ops/farms/:id/animals/:animalId/profile |
+| POST | /animals/:id/identifiers |
+| DELETE | /animals/:id/identifiers/:identifierId |
+| GET | /animal-identifiers/search?value=... |
+| GET | /farm-ops/farms/:id/care-schedule?cursor=... |
+| POST | /farm-ops/farms/:id/animals/:animalId/stage, /reproduction |
+
+Read the [profile plan](cattle-profile-farm-planning-plan.md) and [progress](cattle-profile-farm-planning-progress.md) for authorization, migration and staging limits.
+
+### Care setup
+
+| Method | Path |
+|---|---|
+| GET | /vaccination/groups?unit=ANIMAL |
+| GET, PUT | /vaccination/animals/:id/setup, /deworming/animals/:id/setup |
+
+The app filters published vaccine groups by the animal's species. Prior-care history can be NONE_GIVEN, SOME_GIVEN or UNKNOWN. Unknown answers do not create clinical events.
+
+### Existing care and milk writes
+
+| Method | Path |
+|---|---|
+| GET | /vaccination/animals/:id/history-options, /deworming/animals/:id/history |
+| POST | /vaccination/animals/:id/events, /deworming/animals/:id/events |
+| DELETE | /vaccination/records/:id, /deworming/records/:id |
+| POST | /health/history, /treatments, /milk |
+
+These owner-scoped writes use existing catalog and date requirements. A DELETE on a supported unverified care event hides the record. Verified events cannot be hidden by the farmer. Legacy health, milk and treatment correction behavior requires separate review.

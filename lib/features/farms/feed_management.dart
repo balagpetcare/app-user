@@ -132,8 +132,7 @@ class _FeedManagementScreenState extends State<FeedManagementScreen> {
   Future<void> manageFarms() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            RegistryScreen(controller: widget.controller, farms: true),
+        builder: (_) => FarmPlanningHome(controller: widget.controller),
       ),
     );
     if (mounted) await load();
@@ -218,6 +217,29 @@ class _FeedManagementScreenState extends State<FeedManagementScreen> {
             child: Column(
               children: [
                 _DashboardAction(
+                  icon: Icons.restaurant_menu_outlined,
+                  title: tr('নতুন রেশন তৈরি', 'Create a ration'),
+                  subtitle: tr(
+                    'প্রাণীর তথ্য দিয়ে রেশন বেছে সংরক্ষণ করুন',
+                    'Choose and save a ration for an animal',
+                  ),
+                  onTap: farmId == null
+                      ? null
+                      : () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => RationFlow(
+                              api: RationApi(widget.controller.authApi),
+                              session: widget.controller,
+                              userId: () => widget.controller.user?.id,
+                              tr: (bn, en) =>
+                                  _authCopy(widget.controller.language, bn, en),
+                              farmId: farmId,
+                            ),
+                          ),
+                        ),
+                ),
+                const Divider(height: 24),
+                _DashboardAction(
                   icon: Icons.inventory_2_outlined,
                   title: tr('খাদ্য ভাণ্ডার', 'Feed library'),
                   subtitle: tr(
@@ -282,11 +304,13 @@ class FeedWorkspace extends StatefulWidget {
     required this.controller,
     required this.page,
     this.farmId,
+    this.initialAnimalId,
     super.key,
   });
   final AppController controller;
   final String page;
   final String? farmId;
+  final String? initialAnimalId;
   @override
   State<FeedWorkspace> createState() => _FeedWorkspaceState();
 }
@@ -432,6 +456,11 @@ class _FeedWorkspaceState extends State<FeedWorkspace> {
         data = result;
         catalogue = feeds;
         animals = animalRows;
+        if (widget.page == 'analyze' &&
+            animalId == null &&
+            animalRows.any((a) => a['id'] == widget.initialAnimalId)) {
+          animalId = widget.initialAnimalId;
+        }
         loading = false;
         if (widget.page == 'library') {
           selected
@@ -468,6 +497,7 @@ class _FeedWorkspaceState extends State<FeedWorkspace> {
           }
         }
       });
+      if (widget.page == 'analyze' && animalId != null) await readWeight();
     } catch (error) {
       await widget.controller.expireSessionFor(user, error);
       if (mounted && request == generation) {

@@ -11,7 +11,9 @@ Future<void> precacheDiscoveryArt(
     await Future.wait([
       for (final animal in discoveryAnimals)
         precacheImage(
-          AssetImage('assets/images/animals/${animal['imageKey']}.png'),
+          AssetImage(
+            'assets/images/animals/category_${animal['imageKey']}_photo.webp',
+          ),
           context,
         ),
     ]);

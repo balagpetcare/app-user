@@ -22,3 +22,9 @@
 
 ## Explicit gaps
 Commerce, membership card, and full AI voice availability need product/backend confirmation. Existing API route existence does not prove deployment readiness; verify health and feature flags at implementation time.
+
+## Farm planning and cattle profiles
+
+One farm site contains sections. Animals retain stable system IDs and may have multiple typed physical identifiers. Owners manage rations and approvals, managers manage finance and requests, workers record daily work and request changes, and vets view shared sections. Unknown optional facts remain unset. Clinical values require verified data. Corrections hide records and preserve history.
+
+See the [implementation plan](cattle-profile-farm-planning-plan.md) and [progress](cattle-profile-farm-planning-progress.md) for the current boundaries.

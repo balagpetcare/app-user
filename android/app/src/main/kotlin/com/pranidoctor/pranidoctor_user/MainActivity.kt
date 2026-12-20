@@ -120,6 +120,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        registerServiceVideoPreview(this, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pranidoctor/user_dev")
             .setMethodCallHandler { call, result ->
                 if (call.method != "host") result.notImplemented()

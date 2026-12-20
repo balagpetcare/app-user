@@ -1,7 +1,7 @@
 # Project overview
 
 ## Scope
-Phase 1 planning and visual design only. New Flutter customer app. No production implementation, backend changes, migrations, or reference-project edits.
+The original Phase 1 scope covered planning and visual design. Farm planning and cattle profiles now have an implemented Flutter and backend workflow. See [implementation progress](cattle-profile-farm-planning-progress.md) for deployment requirements.
 
 ## Source of truth
 - Backend: `pranidoctor-backend/src`, `prisma/schema.prisma`, legacy routes under `src/legacy/web/routes`.

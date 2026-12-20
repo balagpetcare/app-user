@@ -31,6 +31,12 @@ class RegistryFixture extends AuthApi {
   int uploads = 0;
   Map<String, dynamic>? profileChanges;
   @override
+  Future<Map<String, dynamic>> planningRequest(String method, String path,
+      {Map<String, dynamic>? body}) async {
+    if (method == 'GET' && path == '/site') return {'site': null, 'sections': []};
+    throw StateError('Unexpected planning request: $method $path');
+  }
+  @override
   Future<AuthUser> updateProfile(Map<String, dynamic> changes) async {
     profileChanges = changes;
     return AuthUser(

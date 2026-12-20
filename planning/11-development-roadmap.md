@@ -10,7 +10,7 @@
 8. Commerce only after backend contract: shop, product, cart, checkout, orders.
 9. Release gates: API integration, security, localization, offline, crash monitoring, store QA.
 
-Phase 1 stops here. No Flutter production implementation started.
+The original Phase 1 ended at planning. Farm planning and cattle profiles have since been implemented. Deployment and live acceptance remain pending.
 
 ## Farm feeding integration — 2026-12-17
 

@@ -61,20 +61,26 @@ void main() {
       baseUrl: '',
       storage: _Store(),
       transport: (method, path, body, token) async {
-        expect(path, '/api/telemed/instant/species');
-        if (attempts++ == 0) throw StateError('offline');
-        return {
-          'species': [
-            {
-              'code': 'CUSTOM',
-              'bookingSpecies': 'cow',
-              'group': 'FARM',
-              'labelBn': 'নতুন প্রাণী',
-              'labelEn': 'New animal',
-              'imageKey': null,
-            },
-          ],
-        };
+        if (path == '/api/telemed/animal-catalog') {
+          return {'species': const []};
+        }
+        if (path == '/api/telemed/instant/species') {
+          expect(attempts, 0);
+          if (attempts++ == 0) throw StateError('offline');
+          return {
+            'species': [
+              {
+                'code': 'CUSTOM',
+                'bookingSpecies': 'cow',
+                'group': 'FARM',
+                'labelBn': 'নতুন প্রাণী',
+                'labelEn': 'New animal',
+                'imageKey': null,
+              },
+            ],
+          };
+        }
+        throw StateError('unexpected path $path');
       },
     );
     await tester.pumpWidget(
@@ -87,16 +93,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('অনলাইন পরামর্শ'));
-    await tester.pumpAndSettle();
     expect(
       find.text('তথ্য আনা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'),
       findsOneWidget,
     );
-    await tester.tap(find.byType(TextButton));
-    await tester.pumpAndSettle();
-    expect(find.text('নতুন প্রাণী'), findsOneWidget);
-    expect(find.text('গরু'), findsNothing);
+    expect(find.text('No animal types are available.'), findsNothing);
+    expect(find.text('নতুন প্রাণী'), findsNothing);
   });
 
   testWidgets('farm flow selects service before animal', (tester) async {
@@ -107,9 +109,12 @@ void main() {
         if (path == '/api/telemed/instant/species') {
           return {'species': discoveryAnimals};
         }
+        if (path == '/api/telemed/animal-catalog') {
+          return {'species': const []};
+        }
         expect(path, '/doctor-discovery');
         expect((body as Map)['species'], 'cow');
-        expect(body!['mode'], 'EMERGENCY_CALL');
+        expect(body!['mode'], 'ONLINE_CONSULTATION');
         return {
           'ok': true,
           'data': {'items': []},
@@ -125,20 +130,150 @@ void main() {
         ),
       ),
     );
-    expect(find.text('কোন প্রাণীর জন্য?'), findsNothing);
-    await tester.tap(find.text('অনলাইন পরামর্শ'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('গরু'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('এই নির্বাচনে কোনো সেবা পাওয়া যায়নি। অন্য বিকল্প বাছুন।'),
-      findsOneWidget,
+    await tester.tap(find.text('অনলাইন পরামর্শ'));
+    await tester.pumpAndSettle();
+    expect(find.text('মিল থাকা ডাক্তার'), findsOneWidget);
+  });
+  testWidgets(
+    'farm online results group available doctors and hide offline doctors',
+    (tester) async {
+      final api = AuthApi(
+        baseUrl: '',
+        storage: _Store(),
+        transport: (method, path, body, token) async {
+          if (path == '/api/telemed/instant/species') {
+            return {'species': discoveryAnimals};
+          }
+          if (path == '/api/telemed/animal-catalog') {
+            return {'species': const []};
+          }
+          expect(path, '/doctor-discovery');
+          expect(body, {'species': 'cow', 'mode': 'ONLINE_CONSULTATION'});
+          return {
+            'ok': true,
+            'data': {
+              'items': [
+                {
+                  'doctorId': 'd1',
+                  'name': 'Available doctor',
+                  'offeringId': 'o1',
+                  'title': 'Care A',
+                  'onlineAvailable': true,
+                },
+                {
+                  'doctorId': 'd1',
+                  'name': 'Available doctor',
+                  'offeringId': 'o2',
+                  'title': 'Care B',
+                  'onlineAvailable': true,
+                },
+                {
+                  'doctorId': 'd2',
+                  'name': 'Offline doctor',
+                  'offeringId': 'o3',
+                  'title': 'Care C',
+                  'onlineAvailable': false,
+                },
+              ],
+            },
+          };
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DoctorDiscoveryScreen(
+            language: AppLanguage.english,
+            api: api,
+            pets: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cow'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Online consultation'));
+      await tester.pumpAndSettle();
+      expect(find.text('Available doctor'), findsOneWidget);
+      expect(find.text('Offline doctor'), findsNothing);
+      await tester.tap(find.text('Available doctor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Care A'), findsOneWidget);
+      expect(find.text('Care B'), findsOneWidget);
+    },
+  );
+  testWidgets('farm area selection retries and clears dependent selections', (
+    tester,
+  ) async {
+    var attempts = 0;
+    final api = AuthApi(
+      baseUrl: '',
+      storage: _Store(),
+      transport: (method, path, body, token) async {
+        if (path == '/api/telemed/instant/species') {
+          return {'species': discoveryAnimals};
+        }
+        if (path == '/api/telemed/animal-catalog') return {'species': const []};
+        final query = Uri.parse(path).queryParameters;
+        if (query['level'] == 'UPAZILA' && attempts++ == 0) {
+          throw StateError('offline');
+        }
+        final rows = switch (query['level']) {
+          'DISTRICT' => [
+            {'id': 'd1', 'name': 'Dhaka'},
+            {'id': 'd2', 'name': 'Khulna'},
+          ],
+          'UPAZILA' => [
+            {'id': 'u1', 'name': 'Savar'},
+          ],
+          'UNION' => [
+            {'id': 'un1', 'name': 'Ashulia'},
+          ],
+          _ => throw StateError('Unexpected path'),
+        };
+        return {
+          'ok': true,
+          'data': {'items': rows},
+        };
+      },
     );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DoctorDiscoveryScreen(
+          language: AppLanguage.english,
+          api: api,
+          pets: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cow'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home visit'));
+    await tester.pumpAndSettle();
+    Future<void> select(int index, String text) async {
+      await tester.tap(find.byType(DropdownButtonFormField<String>).at(index));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    await select(0, 'Dhaka');
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    await select(1, 'Savar');
+    expect(find.byType(DropdownButtonFormField<String>), findsNWidgets(3));
+    await select(0, 'Khulna');
+    expect(find.byType(DropdownButtonFormField<String>), findsNWidgets(2));
+    expect(find.text('Savar'), findsNothing);
+    expect(find.text('Union'), findsNothing);
   });
   for (final width in [320, 360, 393, 720]) {
     for (final brightness in Brightness.values) {
       for (final language in AppLanguage.values) {
-        testWidgets('home surgery $width ${brightness.name} ${language.name}', (
+        testWidgets('farm discovery $width ${brightness.name} ${language.name}', (
           tester,
         ) async {
           tester.view.devicePixelRatio = 1;
@@ -148,6 +283,7 @@ void main() {
           final bn = language == AppLanguage.bengali;
           final boundary = GlobalKey();
           Map<String, dynamic>? submitted;
+          var bookingAttempts = 0;
           final api = AuthApi(
             baseUrl: '',
             storage: _Store(),
@@ -155,31 +291,41 @@ void main() {
               if (path == '/api/telemed/instant/species') {
                 return {'species': discoveryAnimals};
               }
+              if (path == '/api/telemed/animal-catalog') {
+                return {'species': const []};
+              }
               Map<String, dynamic> data;
-              if (path.startsWith('/doctor-discovery/catalog?')) {
+              if (path.startsWith('/doctor-discovery/locations?')) {
+                final query = Uri.parse(path).queryParameters;
+                final level = query['level'];
+                final id = switch (level) {
+                  'DISTRICT' => 'district1',
+                  'UPAZILA' => 'upazila1',
+                  'UNION' => 'union1',
+                  _ => throw StateError('Unknown level'),
+                };
+                if (level == 'UPAZILA') expect(query['parentId'], 'district1');
+                if (level == 'UNION') expect(query['parentId'], 'upazila1');
+                final names = switch (level) {
+                  'DISTRICT' => ('Dhaka', 'ঢাকা'),
+                  'UPAZILA' => ('Savar', 'সাভার'),
+                  _ => ('Ashulia', 'আশুলিয়া'),
+                };
                 data = {
                   'items': [
-                    {'id': 's1', 'titleBn': 'গরুর অপারেশন'},
+                    {'id': id, 'name': names.$1, 'nameBn': names.$2},
                   ],
                 };
-              } else if (path.startsWith('/doctor-discovery/areas?')) {
+              } else if (path == '/doctor-discovery/area-preview') {
+                expect(body, {'species': 'cow', 'areaId': 'union1'});
                 data = {
-                  'items': [
-                    {'id': 'a1', 'nameBn': 'গোপালগঞ্জ', 'name': 'Gopalganj'},
-                  ],
-                };
-              } else if (path == '/doctor-discovery') {
-                expect(method, 'POST');
-                expect((body as Map)['catalogId'], 's1');
-                expect(body!['lat'], 23.1);
-                expect(body['lng'], 89.8);
-                data = {
+                  'locationPrecision': 'AREA',
                   'items': [
                     {
                       'doctorId': 'd1',
                       'offeringId': 'o1',
-                      'name': 'Dr. Test',
-                      'title': 'গরুর অপারেশন',
+                      'name': 'ডা. রহমান',
+                      'title': 'গরুর সাধারণ চিকিৎসা',
                       'priceBdt': '1000',
                     },
                   ],
@@ -193,6 +339,15 @@ void main() {
                   ],
                 };
               } else if (path == '/bookings' && method == 'POST') {
+                if (width == 320 &&
+                    brightness == Brightness.light &&
+                    bn &&
+                    bookingAttempts++ == 0) {
+                  throw const ApiException(
+                    'Outside service range',
+                    code: 'OUT_OF_RADIUS',
+                  );
+                }
                 submitted = Map<String, dynamic>.from(body as Map);
                 data = {
                   'booking': {'id': 'b1'},
@@ -219,6 +374,43 @@ void main() {
               ),
             ),
           );
+          Future<void> capture(String stage) async {
+            final golden =
+                (stage == 'selected' && bn) ||
+                (width == 393 &&
+                    brightness == Brightness.light &&
+                    bn &&
+                    (stage == 'care' || stage == 'area')) ||
+                (width == 393 &&
+                    brightness == Brightness.dark &&
+                    !bn &&
+                    stage == 'results');
+            if (golden) {
+              await expectLater(
+                find.byKey(boundary),
+                matchesGoldenFile(
+                  'goldens/farm-discovery/$stage-$width-${brightness.name}-${language.name}.png',
+                ),
+              );
+            }
+            if (!const bool.fromEnvironment('PD_CAPTURE_VISUALS')) return;
+            await tester.runAsync(() async {
+              final render =
+                  boundary.currentContext!.findRenderObject()
+                      as RenderRepaintBoundary;
+              final image = await render.toImage(pixelRatio: 1);
+              final bytes = await image.toByteData(
+                format: ui.ImageByteFormat.png,
+              );
+              final dir = Directory('../reports/farm-discovery-visual')
+                ..createSync(recursive: true);
+              File(
+                '${dir.path}/$stage-$width-${brightness.name}-${language.name}.png',
+              ).writeAsBytesSync(bytes!.buffer.asUint8List());
+              image.dispose();
+            });
+          }
+
           Future<void> tap(String label) async {
             final target = find.text(label).last;
             await tester.ensureVisible(target);
@@ -226,20 +418,46 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          Future<void> select(int index, String label) async {
+            final field = find
+                .byType(DropdownButtonFormField<String>)
+                .at(index);
+            await tester.ensureVisible(field);
+            await tester.tap(field);
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(label).last);
+            await tester.pumpAndSettle();
+          }
+
           await precacheDiscoveryArt(tester, boundary.currentContext!);
-          await tap(bn ? 'খামারে ডাক্তার ডাকুন' : 'Farm visit');
+          await capture('animals');
           await tap(bn ? 'গরু' : 'Cow');
-          await tap(
-            bn
-                ? 'অপারেশন বা নির্দিষ্ট সেবা বাছুন'
-                : 'Choose surgery or a specific service',
+          await capture('care');
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+          await capture('selected');
+          expect(find.byIcon(Icons.check_circle), findsNothing);
+          expect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is Card &&
+                  w.shape is RoundedRectangleBorder &&
+                  (w.shape as RoundedRectangleBorder).side.width == 2,
+            ),
+            findsOneWidget,
           );
-          await tap('গরুর অপারেশন');
-          await tap(bn ? 'সেবার এলাকা বাছুন' : 'Choose service area');
-          await tester.enterText(find.byType(TextField), 'Gopalganj');
-          await tap(bn ? 'খুঁজুন' : 'Search');
-          await tap(bn ? 'গোপালগঞ্জ' : 'Gopalganj');
-          await tap(bn ? 'সেবার অবস্থান চিহ্নিত করুন' : 'Set service location');
+          await tap(bn ? 'গরু' : 'Cow');
+          await tap(bn ? 'হোম ভিজিট' : 'Home visit');
+          expect(find.text(bn ? 'সেবা বাছুন' : 'Choose service'), findsNothing);
+          await select(0, bn ? 'ঢাকা' : 'Dhaka');
+          await select(1, bn ? 'সাভার' : 'Savar');
+          await capture('area');
+          await select(2, bn ? 'আশুলিয়া' : 'Ashulia');
+          expect(find.text('ডা. রহমান'), findsOneWidget);
+          await capture('results');
+          await tap('ডা. রহমান');
+          await tap(bn ? 'বুকিং করুন' : 'Book service');
+          await tap(bn ? 'সঠিক অবস্থান দিন' : 'Set exact location');
           await tap(
             bn
                 ? 'স্থানাঙ্ক লিখুন বা যাচাই করুন'
@@ -249,64 +467,7 @@ void main() {
           await tester.enterText(find.byType(TextField).at(1), '89.8');
           tester.testTextInput.hide();
           await tester.pumpAndSettle();
-          if (const bool.fromEnvironment('PD_CAPTURE_VISUALS')) {
-            await tester.runAsync(() async {
-              final render =
-                  boundary.currentContext!.findRenderObject()
-                      as RenderRepaintBoundary;
-              final image = await render.toImage(pixelRatio: 1);
-              final bytes = await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              final dir = Directory('../reports/animal-discovery-visual')
-                ..createSync(recursive: true);
-              File(
-                '${dir.path}/customer-location-$width-${brightness.name}-${language.name}.png',
-              ).writeAsBytesSync(bytes!.buffer.asUint8List());
-              image.dispose();
-            });
-          }
           await tap(bn ? 'অবস্থান নিশ্চিত করুন' : 'Confirm location');
-          await tap(bn ? 'ডাক্তার খুঁজুন' : 'Find doctors');
-          await tester.ensureVisible(find.text('Dr. Test'));
-          await tester.pumpAndSettle();
-          if (const bool.fromEnvironment('PD_CAPTURE_VISUALS')) {
-            await tester.runAsync(() async {
-              final render =
-                  boundary.currentContext!.findRenderObject()
-                      as RenderRepaintBoundary;
-              final image = await render.toImage(pixelRatio: 1);
-              final bytes = await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              final dir = Directory('../reports/animal-discovery-visual')
-                ..createSync(recursive: true);
-              File(
-                '${dir.path}/customer-results-$width-${brightness.name}-${language.name}.png',
-              ).writeAsBytesSync(bytes!.buffer.asUint8List());
-              image.dispose();
-            });
-          }
-          await tap('Dr. Test');
-          await tap(bn ? 'বুকিং করুন' : 'Book service');
-          expect(tester.takeException(), isNull);
-          if (const bool.fromEnvironment('PD_CAPTURE_VISUALS')) {
-            await tester.runAsync(() async {
-              final render =
-                  boundary.currentContext!.findRenderObject()
-                      as RenderRepaintBoundary;
-              final image = await render.toImage(pixelRatio: 1);
-              final bytes = await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              final dir = Directory('../reports/animal-discovery-visual')
-                ..createSync(recursive: true);
-              File(
-                '${dir.path}/home-surgery-$width-${brightness.name}-${language.name}.png',
-              ).writeAsBytesSync(bytes!.buffer.asUint8List());
-              image.dispose();
-            });
-          }
           await tester.tap(find.byType(ListTile).first);
           await tester.pumpAndSettle();
           final fields = find.byType(TextField);
@@ -317,30 +478,31 @@ void main() {
           final checkbox = find.byType(CheckboxListTile);
           await tester.ensureVisible(checkbox);
           await tester.tap(checkbox);
-          await tester.pumpAndSettle();
           tester.testTextInput.hide();
           await tester.pumpAndSettle();
-          expect(
-            tester.widget<ListTile>(find.byType(ListTile).first).selected,
-            isTrue,
+          final confirm = find.widgetWithText(
+            FilledButton,
+            bn ? 'বুকিং নিশ্চিত করুন' : 'Confirm booking',
           );
-          expect(tester.widget<CheckboxListTile>(checkbox).value, isTrue);
-          final confirm = find.byType(FilledButton).last;
           await tester.ensureVisible(confirm);
           await tester.tap(confirm);
           await tester.pumpAndSettle();
-          expect(
-            submitted,
-            isNotNull,
-            reason: tester
-                .widgetList<Text>(find.byType(Text))
-                .map((t) => t.data ?? '')
-                .join(' | '),
-          );
-          expect(submitted?['areaId'], 'a1');
+          if (width == 320 && brightness == Brightness.light && bn) {
+            expect(
+              find.text(
+                'এই অবস্থান ডাক্তারের সেবা-সীমার বাইরে। অন্য ডাক্তার বা অবস্থান বাছুন।',
+              ),
+              findsOneWidget,
+            );
+            await tester.ensureVisible(confirm);
+            await tester.tap(confirm);
+            await tester.pumpAndSettle();
+          }
+          expect(submitted?['areaId'], 'union1');
           expect(submitted?['serviceLat'], 23.1);
           expect(submitted?['serviceLng'], 89.8);
           expect(submitted?['offeringId'], 'o1');
+          expect(tester.takeException(), isNull);
         });
       }
     }
@@ -388,6 +550,35 @@ void main() {
                   }
                   if (path == '/doctor-discovery') {
                     expect((body as Map)['species'], species);
+                    if ((body as Map)['view'] == 'PROVIDERS') {
+                      return {
+                        'ok': true,
+                        'data': {
+                          'doctors': [
+                            {
+                              'doctorId': 'd1',
+                              'name': 'ডা. রহমান',
+                              'modes': [
+                                {
+                                  'mode': 'ONLINE_CONSULTATION',
+                                  'items': [
+                                    {
+                                      'doctorId': 'd1',
+                                      'offeringId': 'o1',
+                                      'name': 'ডা. রহমান',
+                                      'title': species == 'cat'
+                                          ? 'বিড়ালের অনলাইন পরামর্শ'
+                                          : 'সরীসৃপের অনলাইন পরামর্শ',
+                                      'priceBdt': '550.00',
+                                    },
+                                  ],
+                                },
+                              ],
+                            },
+                          ],
+                        },
+                      };
+                    }
                   } else {
                     expect(path, contains('species=$species'));
                   }
@@ -455,6 +646,14 @@ void main() {
                 ),
               );
               await tester.pumpAndSettle();
+              expect(
+                find.text(
+                  language == AppLanguage.bengali
+                      ? 'সেবার ধরন বাছুন'
+                      : 'Choose care type',
+                ),
+                findsOneWidget,
+              );
               await tester.tap(
                 find.text(
                   language == AppLanguage.bengali

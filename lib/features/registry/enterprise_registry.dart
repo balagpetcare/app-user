@@ -31,6 +31,8 @@ class _RegistryScreenState extends State<RegistryScreen> {
   bool failed = false;
   int generation = 0;
   String? ownerId;
+  String search = '';
+  Set<String> identifierMatches = {};
   AppLanguage get language => widget.controller.language;
   String tr(String bn, String en) => _authCopy(language, bn, en);
   String get collection => widget.farms ? 'farms' : 'animals';
@@ -49,6 +51,8 @@ class _RegistryScreenState extends State<RegistryScreen> {
         setState(() {
           items = [];
           ownerId = null;
+          search = '';
+          identifierMatches = {};
           loading = false;
           failed = false;
           generation++;
@@ -58,7 +62,11 @@ class _RegistryScreenState extends State<RegistryScreen> {
     }
     final request = ++generation;
     setState(() {
-      if (ownerId != userId) items = [];
+      if (ownerId != userId) {
+        items = [];
+        search = '';
+        identifierMatches = {};
+      }
       ownerId = userId;
       loading = true;
       failed = false;
@@ -112,19 +120,52 @@ class _RegistryScreenState extends State<RegistryScreen> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => RegistryDetails(
-          controller: widget.controller,
-          farms: widget.farms,
-          item: item,
-        ),
+        builder: (_) => widget.farms
+            ? RegistryDetails(controller: widget.controller, farms: true, item: item)
+            : AnimalProfileScreen(
+                controller: widget.controller,
+                animalId: item['id'] as String,
+                farmId: item['farmId'] as String?,
+              ),
       ),
     );
     if (mounted) await load();
   }
 
+  Future<void> searchAnimals() async {
+    final form = await _planForm(context, widget.controller,
+      tr('প্রাণী খুঁজুন', 'Find animal'), [
+        _PlanField('value', tr('নাম বা পরিচয় নম্বর', 'Name or identifier'),
+          initial: search, required: true),
+      ]);
+    if (form == null || !mounted) return;
+    final value = form['value']!;
+    final owner = widget.controller.user?.id;
+    try {
+      final result = await widget.controller.authApi.planningRequest('GET',
+        '/animal-identifiers/search?value=${Uri.encodeQueryComponent(value)}');
+      if (!mounted || owner != widget.controller.user?.id) return;
+      setState(() {
+        search = value;
+        identifierMatches = (result['animalIds'] as List? ?? []).map((v) => v.toString()).toSet();
+      });
+    } catch (error) {
+      await widget.controller.expireSessionFor(owner, error);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('পরিচয় নম্বর খোঁজা যায়নি।', 'Could not search identifiers.'))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.controller.user;
+    final query = search.toLowerCase();
+    final visibleItems = query.isEmpty ? items : items.where((item) {
+      return identifierMatches.contains(item['id']) ||
+          [item['name'], item['tagNumber'], item['id']].any(
+            (v) => v?.toString().toLowerCase().contains(query) ?? false);
+    }).toList();
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: _DashboardScroll(
@@ -181,6 +222,18 @@ class _RegistryScreenState extends State<RegistryScreen> {
                     : tr('প্রাণী নিবন্ধন', 'Register animal'),
               ),
             ),
+            if (!widget.farms) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, children: [
+                OutlinedButton.icon(onPressed: searchAnimals, icon: const Icon(Icons.search),
+                  label: Text(tr('প্রাণী খুঁজুন', 'Find animal'))),
+                if (search.isNotEmpty) TextButton(onPressed: () => setState(() {
+                  search = '';
+                  identifierMatches = {};
+                }), child: Text(tr('খোঁজা মুছুন', 'Clear search'))),
+              ]),
+              if (search.isNotEmpty) Text(search),
+            ],
             const SizedBox(height: 20),
             if (loading && items.isEmpty)
               const Center(child: CircularProgressIndicator()),
@@ -196,7 +249,9 @@ class _RegistryScreenState extends State<RegistryScreen> {
                         ),
                 ),
               ),
-            for (final item in items) ...[
+            if (search.isNotEmpty && visibleItems.isEmpty)
+              Text(tr('কোনো প্রাণী পাওয়া যায়নি।', 'No matching animals.')),
+            for (final item in visibleItems) ...[
               _DashboardPanel(
                 child: _DashboardAction(
                   icon: widget.farms
@@ -334,11 +389,13 @@ class RegistryForm extends StatefulWidget {
     required this.controller,
     required this.farms,
     this.farmId,
+    this.asRequest = false,
     super.key,
   });
   final AppController controller;
   final bool farms;
   final String? farmId;
+  final bool asRequest;
   @override
   State<RegistryForm> createState() => _RegistryFormState();
 }
@@ -350,6 +407,8 @@ class _RegistryFormState extends State<RegistryForm> {
   final age = TextEditingController();
   final tag = TextEditingController();
   List<Map<String, dynamic>> catalog = [];
+  List<Map<String, dynamic>> sections = [];
+  String? sectionId;
   Map<String, dynamic>? selected;
   String? subtype;
   String? breed;
@@ -384,9 +443,12 @@ class _RegistryFormState extends State<RegistryForm> {
           : '/animal-catalog${widget.farmId == null ? '' : '?farmId=${Uri.encodeQueryComponent(widget.farmId!)}'}';
       final data = await api.registryGet(path);
       final values = _registryList(data[widget.farms ? 'types' : 'species']);
+      final site = !widget.farms && widget.farmId == null
+          ? await api.planningRequest('GET', '/site') : <String, dynamic>{};
       if (mounted) {
         setState(() {
           catalog = values;
+          sections = _planRows(site['sections']);
           loading = false;
         });
       }
@@ -530,14 +592,20 @@ class _RegistryFormState extends State<RegistryForm> {
           'speciesCode': selected!['code'],
           'sex': sex,
           'photos': photoData,
-          if (widget.farmId != null) 'farmId': widget.farmId,
+          if (selected!['kind'] != 'PET' && (widget.farmId ?? sectionId) != null)
+            'farmId': widget.farmId ?? sectionId,
           if (breed != null) 'breedCode': breed,
           if (name.text.trim().isNotEmpty) 'name': name.text.trim(),
           'ageMonths': ?months,
           if (tag.text.trim().isNotEmpty) 'tagNumber': tag.text.trim(),
         };
       }
-      await api.createRegistryRecord(widget.farms ? 'farms' : 'animals', body);
+      if (widget.asRequest && widget.farmId != null) {
+        await api.planningRequest('POST', _planPath(widget.farmId!, 'requests'),
+          body: {'kind': 'ANIMAL_CREATE', 'payload': body});
+      } else {
+        await api.createRegistryRecord(widget.farms ? 'farms' : 'animals', body);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -653,6 +721,18 @@ class _RegistryFormState extends State<RegistryForm> {
               ),
             ],
             const SizedBox(height: 12),
+            if (!widget.farms && widget.farmId == null && selected?['kind'] == 'LARGE' && sections.isNotEmpty) ...[
+              DropdownButtonFormField<String>(
+                initialValue: sectionId, isExpanded: true,
+                decoration: InputDecoration(labelText: tr('খামারের বিভাগ', 'Farm section')),
+                items: [
+                  for (final s in sections) DropdownMenuItem(value: s['id'] as String,
+                    child: Text(_planText(s['name']))),
+                ],
+                onChanged: busy ? null : (v) => setState(() => sectionId = v),
+              ),
+              const SizedBox(height: 12),
+            ],
             TextField(
               controller: name,
               maxLength: widget.farms ? 160 : 120,

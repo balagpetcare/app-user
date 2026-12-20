@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>রেশন ফলাফল</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.card{background:#fff;border:1px solid #E3E9E5;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card.sel{border:2px solid #0B6B57;padding:15px}
+.ln{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:20px;padding:6px 0;border-bottom:1px solid #EEF2EF}
+.ln span:last-child{font-weight:600;white-space:nowrap}
+.btn{min-height:48px;border-radius:12px;font:600 16px 'Noto Sans Bengali',sans-serif;border:2px solid #0B6B57;background:#fff;color:#0B6B57}
+.btn.p{background:#0B6B57;color:#fff;border:0}
+.mt{display:flex;gap:4px;align-items:flex-end;height:20px}
+.mt i{width:8px;border-radius:2px;display:block}
+</style>
+</helmet>
+<div style="width:390px;height:1580px;box-sizing:border-box;background:#F6F8F6;font-family:'Noto Sans Bengali',sans-serif;color:#17211D;display:flex;flex-direction:column">
+  <header style="padding:16px;background:#fff;border-bottom:1px solid #E3E9E5;display:flex;align-items:center;gap:8px">
+    <a href="#" aria-label="পেছনে" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;margin-left:-12px;color:#17211D"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-size:18px;line-height:26px;font-weight:700">আপনার রেশন</h1>
+  </header>
+
+  <main style="padding:16px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;gap:12px;align-items:center;padding:12px;background:#fff;border:1px solid #E3E9E5;border-radius:12px">
+      <div style="width:48px;height:48px;border-radius:24px;background:#D8F3E8;color:#0B6B57;display:flex;align-items:center;justify-content:center;flex:none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c0-2 2-4 5-4h6l3 2v5c0 2-1 3-3 3v4h-3v-4h-4v4H5v-5c-1-1-1-3-1-5z"/><path d="M7 5L6 2M15 5l1-3"/></svg></div>
+      <div style="display:flex;flex-direction:column"><b style="font-size:16px;line-height:24px;font-weight:600">টেস্ট গাভী ১</b><span style="font-size:14px;line-height:20px;color:#5D6B65">দুধেল · ৪২০ কেজি · দুধ ৮ লিটার</span><span style="font-size:12px;line-height:18px;color:#5D6B65">ওজন ৩ দিন আগে মাপা</span></div>
+    </div>
+
+    <h2 style="margin:0;font-size:18px;line-height:26px;font-weight:600">৩টি রেশন — একটি বেছে নিন</h2>
+
+    <section class="card" style="gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div><div class="mt"><i style="height:8px;background:#0B6B57"></i><i style="height:8px;background:#C9D6D0"></i><i style="height:8px;background:#C9D6D0"></i></div><h3 style="margin:4px 0 0;font-size:18px;line-height:26px;font-weight:600">নিম্ন পুষ্টি</h3><span style="font-size:14px;line-height:20px;color:#5D6B65">সাশ্রয়ী</span></div>
+        <div style="text-align:right"><b style="font-size:18px;line-height:26px;font-weight:700">৳ ২৪০</b><div style="font-size:12px;line-height:18px;color:#5D6B65">প্রতিদিন · মাসে ৳ ৭,২০০</div></div>
+      </div>
+      <div style="font-size:14px;line-height:20px;color:#5D6B65">রুক্ষ ৬২% · দানাদার ৩৮%</div>
+      <button class="btn">বিস্তারিত দেখুন</button>
+    </section>
+
+    <section class="card sel">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div><div class="mt"><i style="height:8px;background:#0B6B57"></i><i style="height:14px;background:#0B6B57"></i><i style="height:8px;background:#C9D6D0"></i></div><h3 style="margin:4px 0 0;font-size:18px;line-height:26px;font-weight:600">মধ্য পুষ্টি</h3><span style="font-size:14px;line-height:20px;color:#5D6B65">সুষম</span></div>
+        <div style="text-align:right"><b style="font-size:18px;line-height:26px;font-weight:700">৳ ২৮০</b><div style="font-size:12px;line-height:18px;color:#5D6B65">প্রতিদিন · মাসে ৳ ৮,৪০০</div></div>
+      </div>
+      <span style="align-self:flex-start;display:inline-flex;gap:4px;align-items:center;padding:2px 10px;border-radius:999px;background:#D8F3E8;color:#0B6B57;font-size:14px;line-height:20px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>বেছে নেওয়া হয়েছে</span>
+      <div style="font-size:14px;line-height:20px;color:#5D6B65">রুক্ষ ৫৫% · দানাদার ৪৫%</div>
+      <div style="display:flex;flex-direction:column">
+        <div style="font-size:14px;line-height:20px;font-weight:600;padding-bottom:4px">দৈনিক খাবার (যেমন আছে, কেজি)</div>
+        <div class="ln"><span>নেপিয়ার ঘাস</span><span>১২.০</span></div>
+        <div class="ln"><span>ভুট্টার সাইলেজ</span><span>৬.০</span></div>
+        <div class="ln"><span>ধানের খড়</span><span>২.৫</span></div>
+        <div class="ln"><span>ভুট্টা ভাঙা</span><span>২.২</span></div>
+        <div class="ln"><span>গমের ভুসি</span><span>১.৮</span></div>
+        <div class="ln" style="border-bottom:0"><span>সরিষার খৈল</span><span>১.৪</span></div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;background:#FFF1D6">
+        <div style="width:40px;height:40px;border-radius:20px;background:#F2A93B;color:#17211D;display:flex;align-items:center;justify-content:center;flex:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8l-1 4v13a1 1 0 01-1 1h-4a1 1 0 01-1-1V7z"/></svg></div>
+        <div style="flex:1;display:flex;flex-direction:column"><b style="font-size:16px;line-height:24px;font-weight:600">দুধ মাস্টার</b><span style="font-size:14px;line-height:20px;color:#5A3A00">দিনে নির্দিষ্ট ডোজ — রেশনের সাথে মেশান</span></div>
+        <a href="#" style="min-height:48px;display:flex;align-items:center;font-size:14px;font-weight:600;color:#8A5A00">বিস্তারিত</a>
+      </div>
+      <button class="btn p">এই রেশনটি সংরক্ষণ করুন</button>
+    </section>
+
+    <section class="card" style="gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div><div class="mt"><i style="height:8px;background:#0B6B57"></i><i style="height:14px;background:#0B6B57"></i><i style="height:20px;background:#0B6B57"></i></div><h3 style="margin:4px 0 0;font-size:18px;line-height:26px;font-weight:600">উচ্চ পুষ্টি</h3><span style="font-size:14px;line-height:20px;color:#5D6B65">উচ্চমান</span></div>
+        <div style="text-align:right"><b style="font-size:18px;line-height:26px;font-weight:700">৳ ৩৩০</b><div style="font-size:12px;line-height:18px;color:#5D6B65">প্রতিদিন · মাসে ৳ ৯,৯০০</div></div>
+      </div>
+      <div style="font-size:14px;line-height:20px;color:#5D6B65">রুক্ষ ৪৮% · দানাদার ৫২%</div>
+      <button class="btn">বিস্তারিত দেখুন</button>
+    </section>
+
+    <div class="card" style="gap:8px">
+      <b style="font-size:16px;line-height:24px;font-weight:600">এই প্রাণীর চাহিদা বনাম রেশন</b>
+      <div class="ln"><span>শক্তি (ME)</span><span style="color:#18794E">ঠিক আছে</span></div>
+      <div class="ln"><span>প্রোটিন</span><span style="color:#18794E">ঠিক আছে</span></div>
+      <div class="ln"><span>আঁশ (NDF)</span><span style="color:#8A5A00">সামান্য কম</span></div>
+      <div class="ln" style="border-bottom:0"><span>ক্যালসিয়াম / ফসফরাস</span><span style="color:#18794E">ঠিক আছে</span></div>
+    </div>
+    <p style="margin:0;font-size:12px;line-height:18px;color:#5D6B65">গুরুতর অসুস্থ প্রাণীর জন্য রেশনের আগে ডাক্তারকে দেখান। দানাদার প্রথম ১৫ দিন বদলানো যাবে না।</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1580}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -46,3 +46,7 @@ Every network-backed screen needs initial loading, refresh/loading action, popul
 ## Backend gaps / implementation gate
 
 Need matching staging URL/build ID, authorized test credentials, redacted request/response fixtures, isolated test IDs and cleanup, upload configuration, validated schemas and error details, route precedence resolution, OpenAPI generated from actual methods, sync guarantees, feed contract, voice readiness, and final booking/payment policies. No live API integration until these are supplied. Old UI and recovered assets are not design references.
+
+## Farm planning update
+
+The farm site, section operations and animal profile workflows are implemented using the existing mobile APIs and new profile, identifier and care schedule routes. Live staging validation remains pending. See [the plan](../cattle-profile-farm-planning-plan.md) and [progress](../cattle-profile-farm-planning-progress.md).
