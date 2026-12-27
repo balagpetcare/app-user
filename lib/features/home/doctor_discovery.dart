@@ -23,6 +23,103 @@ String _animalArtworkPath(String key) {
   return 'assets/images/animals/$key.png';
 }
 
+/// Maps a stored onboarding kind (customer_context_v1 `pet_kinds` /
+/// `farm_kinds`) to the discovery grid's animal code.
+const _kindToAnimalCode = {
+  'DOG': 'DOG',
+  'CAT': 'CAT',
+  'BIRD': 'PET_BIRD',
+  'OTHER': 'OTHER_PET',
+  'COW': 'COW',
+  'BUFFALO': 'BUFFALO',
+  'GOAT': 'GOAT',
+  'SHEEP': 'SHEEP',
+  'CHICKEN': 'CHICKEN',
+  'DUCK': 'DUCK',
+};
+
+/// Reads a stored onboarding answer list (or a single value).
+List<String> _onboardingKinds(Object? value) {
+  if (value is List) return value.whereType<String>().toList();
+  if (value is String && value.isNotEmpty) return [value];
+  return const [];
+}
+
+/// Unwraps the onboarding `{ data: ... }` envelope.
+Map<String, dynamic> _onboardingUnwrap(dynamic raw) {
+  final map = raw is Map ? raw : const <String, dynamic>{};
+  final data = map['data'];
+  return Map<String, dynamic>.from(data is Map ? data : map);
+}
+
+/// Quick-pick chip for a stored onboarding animal kind. Pill shaped, 48dp tall,
+/// with a selected state that is never the only cue (border + fill + icon).
+class _PrefillChip extends StatelessWidget {
+  const _PrefillChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.enabled = true,
+  });
+
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final background = selected ? scheme.primary : scheme.surfaceContainerLow;
+    final foreground = selected ? scheme.onPrimary : scheme.onSurface;
+    final border = selected ? scheme.primary : scheme.outlineVariant;
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: enabled,
+      label: label,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.55,
+        child: Material(
+          color: background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: border, width: selected ? 2 : 1),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: foreground,
+                      ),
+                    ),
+                    if (selected) ...[
+                      const SizedBox(width: 6),
+                      Icon(Icons.check, size: 18, color: foreground),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class EmergencyDoctorSearch extends StatefulWidget {
   const EmergencyDoctorSearch({
     super.key,
@@ -623,13 +720,84 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
   Map<String, dynamic>? area, pin;
   Map<String, dynamic>? catalog;
   bool loading = false, failed = false;
+
+  /// Onboarding kinds (customer_context_v1) that map to this discovery grid,
+  /// when the dynamic onboarding flag is on. Null when not loaded or off.
+  List<String>? prefillKinds;
+  bool _appliedPrefill = false;
+
   String t(String bn, String en) => _authCopy(widget.language, bn, en);
   bool get onsite => mode == 'HOME_VISIT';
+
+  /// Stored kinds that map to an animal this grid knows about.
+  Set<String> get _prefillCodes {
+    final kinds = prefillKinds;
+    if (kinds == null) return const {};
+    return {
+      for (final kind in kinds)
+        if (_kindToAnimalCode[kind] != null) _kindToAnimalCode[kind]!,
+    };
+  }
 
   @override
   void initState() {
     super.initState();
     loadAnimals();
+    _readPrefill();
+  }
+
+  /// Fetches the stored onboarding answers. Fail-open: anything wrong leaves
+  /// the grid exactly as it would be without prefill.
+  Future<void> _readPrefill() async {
+    if (!DynamicOnboardingFlags.enabled) return;
+    try {
+      final data = _onboardingUnwrap(await widget.api.onboarding('GET', '/customer_context_v1'));
+      final progress = data['progress'];
+      if (progress is! Map) return;
+      final list = progress['answers'] is List ? progress['answers'] as List : const [];
+      String? context;
+      final kinds = <String>[];
+      for (final item in list.whereType<Map>()) {
+        final stepId = item['stepId'] as String?;
+        if (stepId == 'context') {
+          final value = item['value'];
+          if (value is String) context = value;
+        } else if (stepId == 'pet_kinds' || stepId == 'farm_kinds') {
+          kinds.addAll(_onboardingKinds(item['value']));
+        }
+      }
+      final relevant = widget.pets ? 'PET' : 'FARM';
+      final hasContext = context == 'BOTH' || context == relevant;
+      if (!mounted || !hasContext) return;
+      setState(() => prefillKinds = kinds);
+    } catch (_) {
+      // Fail open: no prefill.
+    }
+  }
+
+  /// The single species to preselect, or null (several kinds, or none).
+  String? _singlePrefillSpecies(List<Map<String, dynamic>> rows) {
+    final codes = _prefillCodes;
+    if (codes.isEmpty) return null;
+    final matches = rows.where((row) => codes.contains(row['code'])).toList();
+    if (matches.length != 1) return null;
+    return matches.single['bookingSpecies'] as String?;
+  }
+
+  void _applyPrefill(List<Map<String, dynamic>> rows) {
+    if (_appliedPrefill || prefillKinds == null) return;
+    final single = _singlePrefillSpecies(rows);
+    if (single == null) return;
+    _appliedPrefill = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final row = rows.where((r) => r['bookingSpecies'] == single).firstOrNull;
+      if (row == null) return;
+      setState(() {
+        selectedAnimalCode = row['code'] as String;
+        species = single;
+      });
+    });
   }
 
   Future<void> loadAnimals() async {
@@ -933,6 +1101,9 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
         'breeds': row['breeds'] ?? catalogRow?['breeds'] ?? const [],
       };
     }).toList();
+    _applyPrefill(rows);
+    final prefillCodes = _prefillCodes;
+    final prefillRows = rows.where((r) => prefillCodes.contains(r['code'])).toList();
     final speciesStep = <Widget>[
       Text(
         t('কোন প্রাণীর জন্য?', 'Which animal?'),
@@ -971,6 +1142,33 @@ class _DoctorDiscoveryScreenState extends State<DoctorDiscoveryScreen> {
             ),
           ),
         ),
+      if (prefillRows.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Text(
+          t('আপনার প্রাণীগুলো', 'Your animals'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final row in prefillRows)
+              _PrefillChip(
+                label:
+                    (widget.language == AppLanguage.english
+                            ? row['labelEn']
+                            : row['labelBn'])
+                        .toString(),
+                selected: species == row['bookingSpecies'],
+                enabled: !loading,
+                onTap: () => changeSpecies(row),
+              ),
+          ],
+        ),
+      ],
     ];
     // ignore: unused_local_variable
     final modeStep = <Widget>[

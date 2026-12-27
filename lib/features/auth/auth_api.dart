@@ -932,6 +932,35 @@ class AuthApi {
     }
   }
 
+  /// Dynamic onboarding routes (`customer_context_v1`, `partner_context_v1`).
+  /// Only used when the corresponding feature flag is on; anything else is
+  /// refused before a socket is opened.
+  static final RegExp _onboardingRoutePattern = RegExp(
+    r'^/(customer_context_v1|partner_context_v1)(/answers/[A-Za-z0-9_-]{1,64}|/complete)?$',
+  );
+
+  Future<Map<String, dynamic>> onboarding(
+    String method,
+    String path, [
+    Map<String, dynamic>? body,
+  ]) async {
+    final clean = path.startsWith('/') ? path : '/$path';
+    if (!_onboardingRoutePattern.hasMatch(clean)) {
+      throw ArgumentError('Invalid onboarding path');
+    }
+    final result = await _request(
+      method,
+      '/onboarding$clean',
+      body: body,
+      token: await storage.readAccessToken(),
+    );
+    if (result == null) return {};
+    if (result is! Map) {
+      throw const FormatException('Invalid onboarding response.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
   Future<void> logout() async {
     _clearCatalogCache();
     final token = await storage.readAccessToken();

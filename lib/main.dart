@@ -12,6 +12,7 @@ import 'package:telemed_mobile/telemed_mobile.dart';
 
 import 'features/auth/auth_api.dart';
 import 'features/auth/auth_models.dart';
+import 'features/auth/dynamic_onboarding.dart';
 import 'features/auth/secure_token_storage.dart';
 import 'features/ration/ration.dart';
 
@@ -572,7 +573,11 @@ class PraniDoctorUserApp extends StatelessWidget {
         darkTheme: themeFor(Brightness.dark),
         themeMode: state.themeMode,
         locale: Locale(state.language == AppLanguage.bengali ? 'bn' : 'en'),
-        home: HomeShell(controller: state),
+        home: OnboardingGate(
+          api: state.authApi,
+          bengali: state.language == AppLanguage.bengali,
+          child: HomeShell(controller: state),
+        ),
       ),
     );
   }
