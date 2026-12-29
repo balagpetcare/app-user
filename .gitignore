@@ -13,3 +13,32 @@ ios/Pods/
 .env.*
 !*.env.example
 *.log
+
+# local snapshots and generated evidence
+.backup-*/
+*.bak
+*.bak[0-9]
+*.apk
+*.aab
+*.jks
+*.keystore
+android/key.properties
+*.tgz
+*.zip
+test/failures/
+test/tmp_scratch_test.dart
+test_output.txt
+/ration/screenshots/
+/ration/design/**/*.png
+/farm/screenshots/
+/farm/design/**/*.png
+/farm/design-v2/**/*.png
+/home-shop/design/**/*.png
+/home-shop/design/**/*.jpg
+/home-shop/user-review/
+/home-shop/screenshots/*
+# golden baselines used by test/shop_round3_golden_test.dart
+!/home-shop/screenshots/round3/
+# reports that quote live account data
+/farm/LIVE_DATA_REPORT.md
+/farm/CONTRACT_AUDIT.md

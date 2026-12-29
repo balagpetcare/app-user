@@ -133,17 +133,34 @@ class RationOption {
           j['qualified'] == true && objectOf(j['safety'])['blocked'] != true,
       result = objectOf(j['result']),
       safety = objectOf(j['safety']),
+      meals = objectOf(j['meals']),
       pros = stringsOf(j['pros']),
       cons = stringsOf(j['cons']);
   final RationTier? tier;
   final bool qualified;
-  final Json result, safety;
+  final Json result, safety, meals;
   final List<String> pros, cons;
   List<RationLine> get lines =>
       objectsOf(result['lines']).map(RationLine.fromJson).toList();
   double? get dailyCost => numberOf(objectOf(result['totals'])['costTk']);
   double? get roughage => numberOf(safety['roughagePercentDm']);
   double? get concentrate => numberOf(safety['concentratePercentDm']);
+
+  /// Total feed of the day, as fed (kg) — the server's own sum.
+  double? get totalAsFed => numberOf(objectOf(result['totals'])['asFedKg']);
+}
+
+/// The day's sittings as the server planned them (`meals.ts`).
+class RationMeals {
+  RationMeals.fromJson(this.raw)
+    : list = objectsOf(raw['meals']),
+      notes = stringsOf(raw['notesBn']),
+      overCeiling = raw['overCeiling'] == true;
+  final Json raw;
+  final List<Json> list;
+  final List<String> notes;
+  final bool overCeiling;
+  bool get isEmpty => list.isEmpty;
 }
 
 class RationAdvice {
@@ -170,6 +187,10 @@ class RationResult {
   final Json raw;
   final List<RationOption> options;
   final RationAdvice? advice;
+  RationTier? get recommended =>
+      RationTierWire.parse(objectOf(raw['rations'])['recommended']);
+  RationOption? optionFor(RationTier? tier) =>
+      options.where((o) => o.tier == tier).firstOrNull;
   Json? nutrition(RationTier tier) {
     final value = objectOf(raw['nutrition'])[tier.wire];
     return value is Map ? objectOf(value) : null;
@@ -192,4 +213,22 @@ class ActiveRation {
   final Json review, lock;
   final bool changeover;
   final Json lockReasons;
+  Json get ration => objectOf(plan?['ration']);
+  RationTier? get tier => RationTierWire.parse(plan?['selectedTier']);
+  double? get dailyCost => numberOf(plan?['costBdtPerDay']);
+  String? get validFrom => textOf(plan?['validFrom']);
+  List<RationLine> get lines =>
+      objectsOf(ration['lines']).map(RationLine.fromJson).toList();
+  RationMeals get meals => RationMeals.fromJson(ration);
+  List<Json> get fixedProducts => objectsOf(
+    ration['pdProducts'] is Map
+        ? objectOf(ration['pdProducts'])['fixed']
+        : null,
+  );
+  bool get locked => lock['locked'] == true;
+  String? get lockedUntil => textOf(lock['lockedUntil']);
+  int get daysLeft => (numberOf(lock['daysLeft']) ?? 0).round();
+  bool get suspended => review['suspended'] == true;
+  String get severity => textOf(review['severity']) ?? '';
+  List<String> get reasons => stringsOf(review['reasonsBn']);
 }

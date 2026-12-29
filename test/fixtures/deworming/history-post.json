@@ -1,0 +1,21 @@
+{
+  "source": "backend-contract-test",
+  "ok": true,
+  "data": {
+    "id": "event-test-1",
+    "targetCode": "TARGET_MAIN",
+    "targetNameBn": "পরজীবী",
+    "administeredOnKey": "2026-12-20",
+    "weightKg": null,
+    "doseText": null,
+    "productId": null,
+    "batchNo": null,
+    "coveredCount": null,
+    "source": "OWNER",
+    "verification": "UNVERIFIED",
+    "notes": null,
+    "datePrecision": "EXACT",
+    "ownerTypedName": null,
+    "reportedTimesLastYear": null
+  }
+}

@@ -32,6 +32,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
     if (mounted) setState(() => failed = false);
     try {
       final result = await widget.api.publicDoctorProfile(widget.doctorId);
+      ProviderTraffic.of(widget.api).opened('DOCTOR', widget.doctorId);
       if (mounted) setState(() => profile = result);
       loadExtras();
     } catch (_) {
@@ -69,11 +70,25 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
 
   void book(bool instant, [Map<String, dynamic>? service]) {
     final mode = service?['mode'];
-    if (mode == null || mode == 'ONLINE_CONSULTATION' || mode == 'EMERGENCY_CALL') {
-      Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
-        ConsultationTypeScreen(api: widget.api, language: widget.language,
-          doctorId: widget.doctorId, profile: profile ?? {}, initialService: service,
-          initialInstant: instant))).then((_) { if (mounted) load(); });
+    if (mode == null ||
+        mode == 'ONLINE_CONSULTATION' ||
+        mode == 'EMERGENCY_CALL') {
+      Navigator.of(context)
+          .push<void>(
+            MaterialPageRoute(
+              builder: (_) => DoctorServiceAnimalPickerScreen(
+                api: widget.api,
+                language: widget.language,
+                doctorId: widget.doctorId,
+                doctorName: profile?['name']?.toString(),
+                instantAvailable:
+                    !widget.profileOnly && profile?['instantAvailable'] == true,
+              ),
+            ),
+          )
+          .then((_) {
+            if (mounted) load();
+          });
       return;
     }
     Navigator.of(context)
@@ -86,10 +101,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
               doctorName: profile?['name']?.toString(),
               instant: instant,
               service: service,
-              fee:
-                  service?['priceBdt']?.toString() ??
-                  profile?[instant ? 'emergencyFeeBdt' : 'onlineFeeBdt']
-                      ?.toString(),
+              // The fee comes exclusively from the server offering; there is no
+              // generic profile-fee fallback (onlineFeeBdt/emergencyFeeBdt).
+              fee: service?['priceBdt']?.toString(),
             ),
           ),
         )
@@ -191,12 +205,15 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
               onSchedule: () => book(false),
               onService: (service, instant) => book(instant, service),
               onHomeService: (service) async {
+                ProviderTraffic.of(widget.api)
+                    .contacted('DOCTOR', widget.doctorId);
                 await Navigator.of(context).push<void>(
                   MaterialPageRoute(
-                    builder: (_) => _DoctorHomeVisitCheckScreen(
+                    builder: (_) => _onSiteBooking(
                       api: widget.api,
                       language: widget.language,
                       doctorId: widget.doctorId,
+                      profile: profile!,
                       service: service,
                     ),
                   ),
@@ -218,9 +235,50 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   );
 }
 
+/// Home visits check the customer's area first; clinic services book directly.
+Widget _onSiteBooking({
+  required AuthApi api,
+  required AppLanguage language,
+  required String doctorId,
+  required Map<String, dynamic> profile,
+  required Map<String, dynamic> service,
+}) {
+  if (service['mode'] != 'CLINIC_VISIT') {
+    return _DoctorHomeVisitCheckScreen(
+      api: api,
+      language: language,
+      doctorId: doctorId,
+      service: service,
+    );
+  }
+  final clinic = profile['clinic'] as Map?;
+  return _DiscoveryBookingScreen(
+    api: api,
+    language: language,
+    item: {
+      'offeringId': service['id'],
+      'title': service['title'],
+      'name': profile['name'],
+      'clinicName': clinic?['name'],
+      'clinicAddress': clinic?['address'],
+    },
+    species:
+        (service['species'] as List? ?? []).whereType<String>().firstOrNull ??
+        '',
+    mode: 'CLINIC_VISIT',
+  );
+}
+
 class ConsultationTypeScreen extends StatefulWidget {
-  const ConsultationTypeScreen({super.key, required this.api, required this.language,
-    required this.doctorId, required this.profile, this.initialService, this.initialInstant = false});
+  const ConsultationTypeScreen({
+    super.key,
+    required this.api,
+    required this.language,
+    required this.doctorId,
+    required this.profile,
+    this.initialService,
+    this.initialInstant = false,
+  });
   final AuthApi api;
   final AppLanguage language;
   final String doctorId;
@@ -232,140 +290,209 @@ class ConsultationTypeScreen extends StatefulWidget {
 }
 
 class _ConsultationTypeScreenState extends State<ConsultationTypeScreen> {
-  List<Map<String, dynamic>> species = [];
-  List<Map<String, dynamic>> ownedAnimals = [];
-  Map<String, dynamic>? ownedAnimal;
-  Map<String, dynamic>? animal;
-  bool loading = true, failed = false;
   late int mode = widget.initialInstant ? 2 : 0;
   String t(String bn, String en) => _authCopy(widget.language, bn, en);
-  String label(Map<String, dynamic> row) => (widget.language == AppLanguage.english
-      ? row['labelEn'] : row['labelBn'])?.toString() ?? row['label']?.toString() ?? row['code'].toString();
-  @override
-  void initState() { super.initState(); load(); }
-  Future<void> load() async {
-    setState(() { loading = true; failed = false; });
-    try {
-      final responses = await Future.wait([
-        widget.api.telemedRequest('GET', '/api/telemed/instant/species'),
-        widget.api.registryGet('/animals').catchError((Object _) => <String, dynamic>{}),
-      ]);
-      final result = responses.first;
-      if (mounted) { setState(() {
-        species = [
-        for (final row in (result['species'] as List? ?? []).whereType<Map>()) ...[
-          Map<String, dynamic>.from(row),
-          ...(row['children'] as List? ?? []).whereType<Map>().map(Map<String, dynamic>.from),
-        ]
-        ];
-        ownedAnimals = (responses.last['animals'] as List? ?? []).whereType<Map>().map(Map<String, dynamic>.from).toList();
-        if (ownedAnimal == null && animal == null && ownedAnimals.isNotEmpty) selectOwned(ownedAnimals.first);
-      }); }
-    } catch (_) { if (mounted) { setState(() => failed = true); } }
-    finally { if (mounted) setState(() => loading = false); }
-  }
-  Future<void> chooseAnimal() async {
-    final picked = await showModalBottomSheet<Map<String, dynamic>>(context: context,
-      isScrollControlled: true, builder: (context) => SafeArea(child: ListView(
-        shrinkWrap: true, children: [
-          ListTile(title: Text(t('প্রাণীর ধরন বাছুন', 'Choose animal type'))),
-          for (final row in species) ListTile(title: Text(label(row)),
-            onTap: () => Navigator.pop(context, row)),
-        ])));
-    if (picked != null && mounted) setState(() { animal = picked; ownedAnimal = null; });
-  }
-  void selectOwned(Map<String, dynamic> row) {
-    final sp = row['species'] is Map ? row['species'] as Map : const {};
-    final match = species.where((s) => s['code'] == sp['code']).firstOrNull;
-    if (match != null) { ownedAnimal = row; animal = match; }
-  }
-  Map<String, dynamic>? serviceFor(bool urgent) {
-    final target = urgent ? 'EMERGENCY_CALL' : 'ONLINE_CONSULTATION';
-    final services = (widget.profile['services'] as List? ?? []).whereType<Map>();
-    if (widget.initialService?['mode'] == target) return widget.initialService;
-    return services.where((s) => s['mode'] == target).map(Map<String, dynamic>.from).firstOrNull;
-  }
   void proceed() {
-    if (animal == null) { chooseAnimal(); return; }
-    final service = serviceFor(mode == 2);
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => DoctorBookingScreen(
-      api: widget.api, language: widget.language, doctorId: widget.doctorId,
-      doctorName: widget.profile['name']?.toString(), instant: mode == 2,
-      service: service, initialSpecies: animal!['code']?.toString(),
-      initialAnimal: ownedAnimal,
-      consultationTypeLabel: [t('চ্যাট পরামর্শ', 'Chat consultation'), t('ভিডিও কল', 'Video call'), t('জরুরি (এখনই)', 'Urgent (now)')][mode],
-      fee: service?['priceBdt']?.toString() ?? widget.profile[mode == 2 ? 'emergencyFeeBdt' : 'onlineFeeBdt']?.toString(),
-    )));
+    if (mode != 2) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => DoctorServiceAnimalPickerScreen(
+            api: widget.api,
+            language: widget.language,
+            doctorId: widget.doctorId,
+            doctorName: widget.profile['name']?.toString(),
+            instantAvailable: widget.profile['instantAvailable'] == true,
+          ),
+        ),
+      );
+      return;
+    }
+    final service = widget.initialService;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DoctorBookingScreen(
+          api: widget.api,
+          language: widget.language,
+          doctorId: widget.doctorId,
+          doctorName: widget.profile['name']?.toString(),
+          instant: true,
+          service: service,
+          consultationTypeLabel: t('জরুরি (এখনই)', 'Urgent (now)'),
+          fee: instantFee(service),
+        ),
+      ),
+    );
   }
+
   @override
-  Widget build(BuildContext context) => TelemedTheme(
-    child: Builder(builder: _buildTelemedContent),
-  );
+  Widget build(BuildContext context) =>
+      TelemedTheme(child: Builder(builder: _buildTelemedContent));
 
   Widget _buildTelemedContent(BuildContext context) {
     final s = Theme.of(context).colorScheme;
-    final scheduled = widget.profile['scheduledEnabled'] == true && widget.profile['hasHours'] == true;
+    final scheduled =
+        widget.profile['scheduledEnabled'] == true &&
+        widget.profile['hasHours'] == true;
     final urgent = widget.profile['instantAvailable'] == true;
     final modes = [if (scheduled) 0, if (scheduled) 1, if (urgent) 2];
     if (modes.isNotEmpty && !modes.contains(mode)) mode = modes.first;
     final name = widget.profile['name']?.toString() ?? t('ডাক্তার', 'Doctor');
-    final labels = [t('চ্যাট পরামর্শ', 'Chat consultation'), t('ভিডিও কল', 'Video call'), t('জরুরি (এখনই)', 'Urgent (now)')];
-    final descriptions = [t('অ্যাপয়েন্টমেন্টে চ্যাট করুন', 'Chat during your appointment'),
-      t('সময় বেছে অ্যাপয়েন্টমেন্ট', 'Schedule an appointment'), t('ডাক্তারের সাড়ার অপেক্ষা করুন', 'Wait for the doctor to accept')];
-    return Scaffold(appBar: AppBar(centerTitle: false, leading: BackButton(onPressed: () => Navigator.maybePop(context)),
-      title: Column(crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min, children: [Text(t('পরামর্শ নিন', 'Get a consultation')),
-        Text(t('ধাপ ১ / ৩', 'Step 1 / 3'), style: Theme.of(context).textTheme.labelSmall)])),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-          CircleAvatar(radius: 25, backgroundColor: s.primaryContainer, foregroundColor: s.onPrimaryContainer,
-            child: Text(name.characters.firstOrNull ?? '?')),
-          const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, style: Theme.of(context).textTheme.titleMedium),
-            Text(widget.profile['specialization']?.toString() ?? t('পশু চিকিৎসক', 'Veterinarian')),
-            if (widget.profile['rating'] != null) Text(t('রেটিং ${_numLabel(widget.profile['rating'], false)}', 'Rating ${widget.profile['rating']}')),
-          ])),
-        ]))),
-        const SizedBox(height: 16), Text(t('কোন প্রাণীর জন্য?', 'Which animal?'), style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 8),
-        if (loading) const LinearProgressIndicator()
-        else if (failed) TextButton(onPressed: load, child: Text(t('আবার চেষ্টা করুন', 'Retry')))
-        else Wrap(spacing: 8, children: [
-          for (final row in ownedAnimals)
-            ChoiceChip(selected: ownedAnimal?['id'] == row['id'], label: Text([
-              row['name'], if (row['species'] is Map) (row['species'] as Map)[widget.language == AppLanguage.english ? 'labelEn' : 'labelBn'],
-            ].whereType<Object>().join(' · ')), onSelected: (_) => setState(() => selectOwned(row))),
-          if (animal != null && ownedAnimal == null) ChoiceChip(selected: true, label: Text(label(animal!)), onSelected: (_) => chooseAnimal()),
-          ActionChip(label: Text(t('+ নতুন', '+ Choose')), onPressed: species.isEmpty ? null : chooseAnimal),
-        ]),
-        const SizedBox(height: 16), Text(t('পরামর্শের ধরন', 'Consultation type'), style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 8),
-        for (final m in modes) Padding(padding: const EdgeInsets.only(bottom: 8), child: InkWell(
-          borderRadius: BorderRadius.circular(14), onTap: () => setState(() => mode = m),
-          child: Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(
-            color: mode == m ? s.primaryContainer : s.surface, borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: mode == m ? s.primary : s.outlineVariant, width: mode == m ? 2 : 1)),
-            child: Row(children: [
-              Icon([Icons.chat_bubble_outline, Icons.videocam_outlined, Icons.warning_amber_outlined][m], color: s.primary),
-              const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(labels[m], style: Theme.of(context).textTheme.titleSmall), Text(descriptions[m], style: Theme.of(context).textTheme.bodySmall),
-              ])),
-              Text('৳${serviceFor(m == 2)?['priceBdt'] ?? widget.profile[m == 2 ? 'emergencyFeeBdt' : 'onlineFeeBdt'] ?? '—'}',
-                style: TextStyle(color: s.primary, fontWeight: FontWeight.w700)),
-            ])))),
-        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: s.secondaryContainer, borderRadius: BorderRadius.circular(12)),
-          child: Text(t('অস্ত্রোপচার বা গুরুতর অবস্থায় টেলিমেডিসিন যথেষ্ট নয়। ডাক্তার সরাসরি দেখার পরামর্শ দিতে পারেন।',
-            'Telemedicine may not be sufficient for surgery or serious conditions. Your doctor may recommend an in person visit.'),
-            style: TextStyle(color: s.onSecondaryContainer))),
-      ]),
-      bottomNavigationBar: SafeArea(minimum: const EdgeInsets.all(16), child: FilledButton(
-        onPressed: modes.isEmpty || loading || failed ? null : proceed, child: Text(t('পরবর্তী · পেমেন্ট', 'Next · Payment')))));
+    final labels = [
+      t('চ্যাট পরামর্শ', 'Chat consultation'),
+      t('ভিডিও কল', 'Video call'),
+      t('জরুরি (এখনই)', 'Urgent (now)'),
+    ];
+    final descriptions = [
+      t('অ্যাপয়েন্টমেন্টে চ্যাট করুন', 'Chat during your appointment'),
+      t('সময় বেছে অ্যাপয়েন্টমেন্ট', 'Schedule an appointment'),
+      t('ডাক্তারের সাড়ার অপেক্ষা করুন', 'Wait for the doctor to accept'),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: false,
+        leading: BackButton(onPressed: () => Navigator.maybePop(context)),
+        title: Text(t('পরামর্শ নিন', 'Get a consultation')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 25,
+                    backgroundColor: s.primaryContainer,
+                    foregroundColor: s.onPrimaryContainer,
+                    child: Text(name.characters.firstOrNull ?? '?'),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          widget.profile['specialization']?.toString() ??
+                              t('পশু চিকিৎসক', 'Veterinarian'),
+                        ),
+                        if (widget.profile['rating'] != null)
+                          Text(
+                            t(
+                              'রেটিং ${_numLabel(widget.profile['rating'], false)}',
+                              'Rating ${widget.profile['rating']}',
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            t('পরামর্শের ধরন', 'Consultation type'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 8),
+          for (final m in modes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() => mode = m),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: mode == m ? s.primaryContainer : s.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: mode == m ? s.primary : s.outlineVariant,
+                      width: mode == m ? 2 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        [
+                          Icons.chat_bubble_outline,
+                          Icons.videocam_outlined,
+                          Icons.warning_amber_outlined,
+                        ][m],
+                        color: s.primary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              labels[m],
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            Text(
+                              descriptions[m],
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '৳${bookingMoney(widget.initialService?['priceBdt'], widget.language == AppLanguage.english)}',
+                        style: TextStyle(
+                          color: s.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: s.secondaryContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              t(
+                'অস্ত্রোপচার বা গুরুতর অবস্থায় টেলিমেডিসিন যথেষ্ট নয়। ডাক্তার সরাসরি দেখার পরামর্শ দিতে পারেন।',
+                'Telemedicine may not be sufficient for surgery or serious conditions. Your doctor may recommend an in person visit.',
+              ),
+              style: TextStyle(color: s.onSecondaryContainer),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.all(16),
+        child: FilledButton(
+          onPressed: modes.isEmpty ? null : proceed,
+          child: Text(t('পরবর্তী', 'Next')),
+        ),
+      ),
+    );
   }
 }
 
 class PaymentConsentScreen extends StatefulWidget {
-  const PaymentConsentScreen({super.key, required this.language, required this.doctor,
-    required this.animal, required this.type, required this.fee, this.balance, this.allowWallet = false});
+  const PaymentConsentScreen({
+    super.key,
+    required this.language,
+    required this.doctor,
+    required this.animal,
+    required this.type,
+    required this.fee,
+    this.balance,
+    this.allowWallet = false,
+  });
   final AppLanguage language;
   final String doctor, animal, type, fee;
   final num? balance;
@@ -375,71 +502,205 @@ class PaymentConsentScreen extends StatefulWidget {
 }
 
 class _PaymentConsentScreenState extends State<PaymentConsentScreen> {
-  late bool wallet = widget.allowWallet && widget.balance != null &&
+  late bool wallet =
+      widget.allowWallet &&
+      widget.balance != null &&
       widget.balance! >= (num.tryParse(widget.fee) ?? double.infinity);
   final consent = [false, false, false];
   String t(String bn, String en) => _authCopy(widget.language, bn, en);
-  String get feeText => _numLabel(widget.fee, widget.language == AppLanguage.english);
+  String get feeText =>
+      _numLabel(widget.fee, widget.language == AppLanguage.english);
   @override
-  Widget build(BuildContext context) => TelemedTheme(
-    child: Builder(builder: _buildTelemedContent),
-  );
+  Widget build(BuildContext context) =>
+      TelemedTheme(child: Builder(builder: _buildTelemedContent));
 
   Widget _buildTelemedContent(BuildContext context) {
     final s = Theme.of(context).colorScheme;
-    Widget method(bool value, IconData icon, String title, String subtitle) => InkWell(
-      onTap: value && (!widget.allowWallet || widget.balance == null ||
-        widget.balance! < (num.tryParse(widget.fee) ?? double.infinity)) ? null : () => setState(() => wallet = value),
-      borderRadius: BorderRadius.circular(14), child: Container(
-        padding: const EdgeInsets.all(14), margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(color: wallet == value ? s.primaryContainer : s.surface,
-          borderRadius: BorderRadius.circular(14), border: Border.all(
-            color: wallet == value ? s.primary : s.outlineVariant, width: wallet == value ? 2 : 1)),
-        child: Row(children: [Icon(icon, color: s.primary), const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: Theme.of(context).textTheme.titleSmall), Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-          ])), if (wallet == value) Icon(Icons.check, color: s.primary)])));
-    final checks = [
-      t('চ্যাট ও কল অ্যাপের ভেতরেই হবে। ফোন নম্বর, WhatsApp বা Facebook শেয়ার করা যাবে না।',
-        'Keep chats and calls in the app. Do not share phone numbers or social accounts.'),
-      t('টেলিমেডিসিন পরামর্শের সীমা বুঝেছি। জরুরি অবস্থায় সরাসরি ডাক্তার দরকার হতে পারে।',
-        'I understand the limits of telemedicine. Urgent conditions may require an in person visit.'),
-      t('পেমেন্টের শর্ত ও ফেরতের নিয়ম বুঝেছি।', 'I understand the payment and refund terms.'),
-    ];
-    return Scaffold(appBar: AppBar(centerTitle: false, leading: BackButton(onPressed: () => Navigator.maybePop(context)),
-      title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(t('পেমেন্ট ও সম্মতি', 'Payment and consent')),
-        Text(t('ধাপ ২ / ৩', 'Step 2 / 3'), style: Theme.of(context).textTheme.labelSmall),
-      ])), body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
-          for (final row in [(t('ডাক্তার', 'Doctor'), widget.doctor), (t('প্রাণী', 'Animal'), widget.animal),
-            (t('ধরন', 'Type'), widget.type), (t('ফি', 'Fee'), '৳$feeText')])
-            Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
-              Expanded(child: Text(row.$1, style: TextStyle(color: s.onSurfaceVariant))),
-              Flexible(child: Text(row.$2, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600))),
-            ])),
-        ]))),
-        const SizedBox(height: 16), Text(t('পরিশোধের মাধ্যম', 'Payment method'), style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 10),
-        if (widget.allowWallet) method(true, Icons.account_balance_wallet_outlined, t('ওয়ালেট', 'Wallet'),
-          t('ব্যালান্স ৳ ${_numLabel(widget.balance ?? 0, false)}', 'Balance ৳ ${widget.balance ?? '—'}')),
-        method(false, Icons.lock_outline, t('অনলাইন পেমেন্ট', 'Online payment'), t('কার্ড / মোবাইল ব্যাংকিং', 'Card / mobile banking')),
-        const SizedBox(height: 8), Text(t('সম্মতি', 'Consent'), style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Card(margin: EdgeInsets.zero, child: Column(children: [
-          for (var i = 0; i < checks.length; i++) CheckboxListTile(
-            value: consent[i], onChanged: (v) => setState(() => consent[i] = v ?? false),
-            title: Text(checks[i], style: Theme.of(context).textTheme.bodyMedium),
-            controlAffinity: ListTileControlAffinity.leading, contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+    Widget method(
+      bool value,
+      IconData icon,
+      String title,
+      String subtitle,
+    ) => InkWell(
+      onTap:
+          value &&
+              (!widget.allowWallet ||
+                  widget.balance == null ||
+                  widget.balance! <
+                      (num.tryParse(widget.fee) ?? double.infinity))
+          ? null
+          : () => setState(() => wallet = value),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: wallet == value ? s.primaryContainer : s.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: wallet == value ? s.primary : s.outlineVariant,
+            width: wallet == value ? 2 : 1,
           ),
-        ])),
-        if (widget.allowWallet) Padding(padding: const EdgeInsets.only(top: 12), child: Text(
-          t('ওয়ালেটের টাকা শুধু প্ল্যাটফর্মের সেবা ব্যবহার করা যায়, তোলা যায় না।',
-            'Wallet funds can be used for platform services and cannot be withdrawn.'),
-          style: Theme.of(context).textTheme.bodySmall)),
-      ]), bottomNavigationBar: SafeArea(minimum: const EdgeInsets.all(16), child: FilledButton.icon(
-        onPressed: consent.every((v) => v) ? () => Navigator.pop(context, wallet) : null,
-        icon: const Icon(Icons.lock_outline), label: Text(t('৳ $feeText পরিশোধ করুন', 'Pay ৳ $feeText')))));
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: s.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleSmall),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            if (wallet == value) Icon(Icons.check, color: s.primary),
+          ],
+        ),
+      ),
+    );
+    final checks = [
+      t(
+        'চ্যাট ও কল অ্যাপের ভেতরেই হবে। ফোন নম্বর, WhatsApp বা Facebook শেয়ার করা যাবে না।',
+        'Keep chats and calls in the app. Do not share phone numbers or social accounts.',
+      ),
+      t(
+        'টেলিমেডিসিন পরামর্শের সীমা বুঝেছি। জরুরি অবস্থায় সরাসরি ডাক্তার দরকার হতে পারে।',
+        'I understand the limits of telemedicine. Urgent conditions may require an in person visit.',
+      ),
+      t(
+        'পেমেন্টের শর্ত ও ফেরতের নিয়ম বুঝেছি।',
+        'I understand the payment and refund terms.',
+      ),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: false,
+        leading: BackButton(onPressed: () => Navigator.maybePop(context)),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(t('পেমেন্ট ও সম্মতি', 'Payment and consent')),
+            Text(
+              t('ধাপ ২ / ৩', 'Step 2 / 3'),
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ],
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                children: [
+                  for (final row in [
+                    (t('ডাক্তার', 'Doctor'), widget.doctor),
+                    (t('প্রাণী', 'Animal'), widget.animal),
+                    (t('ধরন', 'Type'), widget.type),
+                    (t('ফি', 'Fee'), '৳$feeText'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              row.$1,
+                              style: TextStyle(color: s.onSurfaceVariant),
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              row.$2,
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            t('পরিশোধের মাধ্যম', 'Payment method'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 10),
+          if (widget.allowWallet)
+            method(
+              true,
+              Icons.account_balance_wallet_outlined,
+              t('ওয়ালেট', 'Wallet'),
+              t(
+                'ব্যালান্স ৳ ${_numLabel(widget.balance ?? 0, false)}',
+                'Balance ৳ ${widget.balance ?? '—'}',
+              ),
+            ),
+          method(
+            false,
+            Icons.lock_outline,
+            t('অনলাইন পেমেন্ট', 'Online payment'),
+            t('কার্ড / মোবাইল ব্যাংকিং', 'Card / mobile banking'),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            t('সম্মতি', 'Consent'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < checks.length; i++)
+                  CheckboxListTile(
+                    value: consent[i],
+                    onChanged: (v) => setState(() => consent[i] = v ?? false),
+                    title: Text(
+                      checks[i],
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+              ],
+            ),
+          ),
+          if (widget.allowWallet)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                t(
+                  'ওয়ালেটের টাকা শুধু প্ল্যাটফর্মের সেবা ব্যবহার করা যায়, তোলা যায় না।',
+                  'Wallet funds can be used for platform services and cannot be withdrawn.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.all(16),
+        child: FilledButton.icon(
+          onPressed: consent.every((v) => v)
+              ? () => Navigator.pop(context, wallet)
+              : null,
+          icon: const Icon(Icons.lock_outline),
+          label: Text(t('৳ $feeText পরিশোধ করুন', 'Pay ৳ $feeText')),
+        ),
+      ),
+    );
   }
 }
 
@@ -652,8 +913,6 @@ String _dpAgo(String? iso, bool english) {
   return english ? '$days days ago' : '${_numLabel(days, false)} দিন আগে';
 }
 
-String _dpShortId(String id) => id.length > 12 ? '${id.substring(0, 12)}…' : id;
-
 double _dpShare(List<Map<String, dynamic>> reviews, int star) {
   if (reviews.isEmpty) return 0;
   final count = reviews
@@ -743,6 +1002,8 @@ class DoctorProfileContent extends StatelessWidget {
   final VoidCallback onInstant, onSchedule, onComplaint;
   final VoidCallback? onReviews;
   final void Function(Map<String, dynamic>, bool) onService;
+
+  /// Books a home visit or a clinic service.
   final void Function(Map<String, dynamic>)? onHomeService;
   String t(String bn, String en) => english ? en : bn;
   String? text(String key) {
@@ -768,7 +1029,7 @@ class DoctorProfileContent extends StatelessWidget {
     final rating = num.tryParse('${profile['rating'] ?? ''}');
     final experience = text('experienceYears');
     final bio = text('bio');
-    final doctorId = text('id');
+    final registrationNo = text('registrationNo');
     final photoUrl = text('photoUrl');
     final name = text('name') ?? t('ডাক্তার', 'Doctor');
     final identity = [
@@ -816,7 +1077,6 @@ class DoctorProfileContent extends StatelessWidget {
         ? '★ ${_numLabel(rating.toStringAsFixed(1), english)} · '
               '${_numLabel(ratingCount, english)} ${t('রিভিউ', 'reviews')}'
         : '★ ${t('এখনও রেটিং নেই', 'No ratings yet')}';
-    final shortId = doctorId == null ? null : _dpShortId(doctorId);
 
     final header = Container(
       decoration: const BoxDecoration(
@@ -825,12 +1085,20 @@ class DoctorProfileContent extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          const Positioned(
+          Positioned(
             top: 0,
             left: 0,
             right: 0,
             height: 96,
-            child: ColoredBox(color: _dpGreen),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [_dpGreen, Color.lerp(_dpGreen, Colors.black, 0.22)!],
+                ),
+              ),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 52, 16, 16),
@@ -860,9 +1128,12 @@ class DoctorProfileContent extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     _dpChip(ratingLabel, bg: _dpAmberBg, fg: _dpAmberFg),
-                    if (shortId != null)
+                    if (registrationNo != null)
                       _dpChip(
-                        t('মাস্টার আইডি $shortId', 'Master ID $shortId'),
+                        t(
+                          'রেজিস্ট্রেশন নম্বর $registrationNo',
+                          'Registration no. $registrationNo',
+                        ),
                         bg: _dpPage,
                         fg: _dpSub,
                       ),
@@ -983,7 +1254,9 @@ class DoctorProfileContent extends StatelessWidget {
 
     Widget serviceCard(Map<String, dynamic> service) {
       final mode = service['mode'];
-      final isHome = mode == 'HOME_VISIT' && onHomeService != null;
+      final isHome =
+          (mode == 'HOME_VISIT' || mode == 'CLINIC_VISIT') &&
+          onHomeService != null;
       final isUrgent = mode == 'EMERGENCY_CALL' && instant;
       return _ProfileServiceTile(
         service: service,
@@ -1039,14 +1312,30 @@ class DoctorProfileContent extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          for (final service in services)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: serviceCard(service),
+          // This page keeps a light palette in both themes.
+          Theme(
+            data: PraniDoctorUserApp.themeFor(Brightness.light),
+            child: _ProfileServices(
+              services: services,
+              english: english,
+              clinic: profile['clinic'] as Map?,
+              card: serviceCard,
             ),
+          ),
         ],
       ),
     );
+
+    final plan = (profile['homePlan'] as List? ?? []).whereType<Map>().toList();
+    final homePlan = plan.isEmpty
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: Theme(
+              data: PraniDoctorUserApp.themeFor(Brightness.light),
+              child: _HomePlanSection(plan: plan, english: english),
+            ),
+          );
 
     final availability = Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
@@ -1279,6 +1568,7 @@ class DoctorProfileContent extends StatelessWidget {
           actionCard,
           statsRow,
           servicesSection,
+          homePlan,
           availability,
           about,
           reviewsSection,
@@ -1340,11 +1630,211 @@ class _ProfileIdRow extends StatelessWidget {
   }
 }
 
+/// Services grouped as online, home visit and clinic, filtered by animal.
+class _ProfileServices extends StatefulWidget {
+  const _ProfileServices({
+    required this.services,
+    required this.english,
+    required this.card,
+    this.clinic,
+  });
+  final List<Map<String, dynamic>> services;
+  final bool english;
+  final Map? clinic;
+  final Widget Function(Map<String, dynamic>) card;
+  @override
+  State<_ProfileServices> createState() => _ProfileServicesState();
+}
+
+class _ProfileServicesState extends State<_ProfileServices> {
+  String? chosen;
+  List<String> speciesOf(Map s) =>
+      (s['species'] as List? ?? []).whereType<String>().toList();
+  String modeOf(Map s) => switch (s['mode']) {
+    'ONLINE_CONSULTATION' || 'HOME_VISIT' || 'CLINIC_VISIT' => '${s['mode']}',
+    _ => 'EMERGENCY',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final species = {for (final s in widget.services) ...speciesOf(s)};
+    final selected = species.contains(chosen) ? chosen : null;
+    final visible = widget.services
+        .where((s) => selected == null || speciesOf(s).contains(selected))
+        .toList();
+    final address = [
+      widget.clinic?['name'],
+      widget.clinic?['address'],
+    ].whereType<String>().join(', ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (species.length > 1)
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text(widget.english ? 'All animals' : 'সব প্রাণী'),
+                selected: selected == null,
+                onSelected: (_) => setState(() => chosen = null),
+              ),
+              for (final code in species)
+                ChoiceChip(
+                  label: Text(_profileSpeciesName(code, widget.english)),
+                  selected: selected == code,
+                  onSelected: (_) => setState(() => chosen = code),
+                ),
+            ],
+          ),
+        for (final mode in const [
+          'ONLINE_CONSULTATION',
+          'HOME_VISIT',
+          'CLINIC_VISIT',
+          'EMERGENCY',
+        ])
+          if (visible.any((s) => modeOf(s) == mode)) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 8),
+              child: Text(
+                careModeName(mode, widget.english),
+                style: _dpStyle(14, w: FontWeight.w500, color: _dpSub),
+              ),
+            ),
+            if (mode == 'CLINIC_VISIT' && address.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(address, style: _dpStyle(12, color: _dpMuted)),
+              ),
+            for (final s in visible.where((s) => modeOf(s) == mode))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: widget.card(s),
+              ),
+          ],
+      ],
+    );
+  }
+}
+
+/// Where and when the doctor makes home visits over the coming month.
+class _HomePlanSection extends StatefulWidget {
+  const _HomePlanSection({required this.plan, required this.english});
+  final List<Map> plan;
+  final bool english;
+  @override
+  State<_HomePlanSection> createState() => _HomePlanSectionState();
+}
+
+class _HomePlanSectionState extends State<_HomePlanSection> {
+  static const preview = 5;
+  bool all = false;
+  String t(String bn, String en) => widget.english ? en : bn;
+  String time(int minute) =>
+      _timeLabel(DateTime.utc(2000, 1, 1, 0, minute), widget.english);
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = all ? widget.plan : widget.plan.take(preview).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t('হোম ভিজিটের শিডিউল', 'Home visit schedule'),
+          style: _dpStyle(16, w: FontWeight.w500),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: _dpCard(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, row) in rows.indexed) ...[
+                if (i > 0) const Divider(height: 20, color: _dpLine),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            planDateLabel('${row['date']}', widget.english),
+                            style: _dpStyle(14, w: FontWeight.w500),
+                          ),
+                          Text(
+                            '${time(row['startMinute'] as int)} – ${time(row['endMinute'] as int)}',
+                            style: _dpStyle(12, color: _dpMuted, height: 1.5),
+                          ),
+                          Text(
+                            (row['area'] as Map)[widget.english
+                                    ? 'name'
+                                    : 'nameBn']
+                                .toString(),
+                            style: _dpStyle(13, color: _dpSub, height: 1.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    row['freeSlots'] == 0
+                        ? _dpChip(
+                            t('ফাঁকা নেই', 'Full'),
+                            bg: _dpPage,
+                            fg: _dpSub,
+                          )
+                        : _dpChip(
+                            t(
+                              '${_numLabel(row['freeSlots'], false)}টি সময় ফাঁকা',
+                              '${row['freeSlots']} free',
+                            ),
+                            bg: _dpSoft,
+                            fg: _dpGreen,
+                          ),
+                  ],
+                ),
+              ],
+              if (!all && widget.plan.length > preview)
+                TextButton(
+                  onPressed: () => setState(() => all = true),
+                  child: Text(t('পুরো শিডিউল দেখুন', 'Show full schedule')),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 IconData _serviceIcon(dynamic mode) => switch (mode) {
+  'CLINIC_VISIT' => Icons.local_hospital_outlined,
   'HOME_VISIT' || 'EMERGENCY_HOME' => Icons.home_outlined,
   'EMERGENCY_CALL' => Icons.bolt_outlined,
   'ONLINE_CONSULTATION' => Icons.videocam_outlined,
   _ => Icons.medical_services_outlined,
+};
+
+/// Friendly Bengali/English names for service species codes. Unknown codes
+/// (e.g. new bird species) fall back to a readable form so nothing raw shows.
+String _profileSpeciesName(String code, bool english) => switch (code) {
+  'cat' => english ? 'Cat' : 'বিড়াল',
+  'dog' => english ? 'Dog' : 'কুকুর',
+  'rabbit' => english ? 'Rabbit' : 'খরগোশ',
+  'bird' => english ? 'Bird' : 'পাখি',
+  'reptile' => english ? 'Reptile' : 'সরীসৃপ',
+  'other_pet' => english ? 'Other pet' : 'অন্য পোষা',
+  'cow' => english ? 'Cow' : 'গরু',
+  'goat' => english ? 'Goat' : 'ছাগল',
+  'hen' => english ? 'Hen' : 'মুরগি',
+  'duck' => english ? 'Duck' : 'হাঁস',
+  _ =>
+    code.startsWith('bird_')
+        ? english
+              ? code.substring(5).replaceAll('_', ' ')
+              : 'পাখি'
+        : code,
 };
 
 ({String label, Color bg, Color fg, IconData icon}) _dpModeStyle(
@@ -1358,10 +1848,16 @@ IconData _serviceIcon(dynamic mode) => switch (mode) {
     icon: Icons.videocam_outlined,
   ),
   'HOME_VISIT' => (
-    label: english ? 'Service area' : 'সার্ভিস এলাকা',
+    label: english ? 'Home visit' : 'হোম ভিজিট',
     bg: _dpSlateBg,
     fg: _dpSlate,
     icon: Icons.home_outlined,
+  ),
+  'CLINIC_VISIT' => (
+    label: english ? 'Clinic' : 'ক্লিনিক',
+    bg: _dpSlateBg,
+    fg: _dpSlate,
+    icon: Icons.local_hospital_outlined,
   ),
   'EMERGENCY_HOME' => (
     label: english ? 'Urgent' : 'জরুরি',
@@ -1383,11 +1879,14 @@ IconData _serviceIcon(dynamic mode) => switch (mode) {
   ),
 };
 
-String _priceText(dynamic raw) {
-  final value = num.tryParse('${raw ?? ''}');
-  if (value == null) return '—';
-  return value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(2);
-}
+String _priceText(dynamic raw, bool english) => bookingMoney(raw, english);
+
+/// True when calling now costs something else than a scheduled consultation.
+bool separateInstantFee(Map service) =>
+    service['mode'] == 'ONLINE_CONSULTATION' &&
+    acceptsBooking(service, 'INSTANT') &&
+    num.tryParse('${instantFee(service)}') !=
+        num.tryParse('${service['priceBdt']}');
 
 class _ProfileServiceTile extends StatelessWidget {
   const _ProfileServiceTile({
@@ -1415,6 +1914,10 @@ class _ProfileServiceTile extends StatelessWidget {
     final includes = (service['includes'] as List? ?? [])
         .map((e) => e.toString())
         .take(3)
+        .toList();
+    final species = (service['species'] as List? ?? [])
+        .whereType<String>()
+        .map((s) => _profileSpeciesName(s, english))
         .toList();
     return Container(
       decoration: _dpCard(),
@@ -1487,6 +1990,17 @@ class _ProfileServiceTile extends StatelessWidget {
                   ),
                 ],
               ),
+              if (species.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final name in species.take(4))
+                      _dpChip(name, bg: _dpSlateBg, fg: _dpSlate),
+                  ],
+                ),
+              ],
               if (includes.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Wrap(
@@ -1507,10 +2021,19 @@ class _ProfileServiceTile extends StatelessWidget {
                 child: Row(
                   children: [
                     Text(
-                      '৳${_priceText(service['priceBdt'])}',
+                      '৳${_priceText(service['priceBdt'], english)}',
                       style: _dpStyle(18, w: FontWeight.w500),
                     ),
-                    if (duration != null)
+                    if (separateInstantFee(service))
+                      Flexible(
+                        child: Text(
+                          english
+                              ? ' · Call now ৳${_priceText(instantFee(service), true)}'
+                              : ' · এখনই কল ৳${_priceText(instantFee(service), false)}',
+                          style: _dpStyle(12, color: _dpMuted),
+                        ),
+                      )
+                    else if (duration != null)
                       Text(
                         english
                             ? ' · $duration min'
@@ -1635,11 +2158,16 @@ class _DoctorServiceDetailScreen extends StatelessWidget {
                         style: theme.textTheme.bodySmall,
                       ),
                       Text(
-                        '৳${service['priceBdt'] ?? '—'}',
+                        '৳${bookingMoney(service['priceBdt'], english)}',
                         style: theme.textTheme.headlineSmall?.copyWith(
                           color: c.primary,
                         ),
                       ),
+                      if (separateInstantFee(service))
+                        Text(
+                          '${t('এখনই কল', 'Call now')}: ৳${bookingMoney(instantFee(service), english)}',
+                          style: theme.textTheme.titleMedium,
+                        ),
                     ],
                   ),
                 ),
@@ -1734,7 +2262,12 @@ class _DoctorServiceDetailScreen extends StatelessWidget {
                   ),
                 ),
               if ((service['species'] as List? ?? []).isNotEmpty)
-                Text((service['species'] as List).join(' · ')),
+                Text(
+                  (service['species'] as List)
+                      .whereType<String>()
+                      .map((s) => _profileSpeciesName(s, english))
+                      .join(' · '),
+                ),
               for (final item in (service['includes'] as List? ?? []))
                 Text('• $item'),
 
@@ -1761,7 +2294,7 @@ class _DoctorServiceDetailScreen extends StatelessWidget {
                   ),
                 ),
               ],
-              if (canSchedule && !canInstant) ...[
+              if (canSchedule) ...[
                 const SizedBox(height: 12),
                 FilledButton.tonalIcon(
                   onPressed: () => onService(service, false),
@@ -1775,6 +2308,14 @@ class _DoctorServiceDetailScreen extends StatelessWidget {
                   onPressed: () => onHomeService!(service),
                   icon: const Icon(Icons.location_on_outlined),
                   label: Text(t('এলাকা যাচাই করুন', 'Check area')),
+                ),
+              ],
+              if (onHomeService != null && mode == 'CLINIC_VISIT') ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => onHomeService!(service),
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  label: Text(t('সময় নির্বাচন করুন', 'Choose a time')),
                 ),
               ],
             ],
@@ -1833,7 +2374,17 @@ class _DoctorHomeVisitCheckState extends State<_DoctorHomeVisitCheckScreen> {
           .map(Map<String, dynamic>.from)
           .where((row) => row['bookingSpecies'] is String)
           .toList();
-      if (mounted) setState(() => animals = rows);
+      // A service is for one animal, so only that animal needs to be shown.
+      final covered = widget.service['species'] as List? ?? const [];
+      final own = rows
+          .where((row) => covered.contains(row['bookingSpecies']))
+          .toList();
+      if (mounted) {
+        setState(() {
+          animals = own.isEmpty ? rows : own;
+          if (own.length == 1) species = own.first['bookingSpecies'] as String;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => failed = true);
     }
@@ -2373,137 +2924,172 @@ class DoctorBookingScreen extends StatefulWidget {
 class _DoctorBookingScreenState extends State<DoctorBookingScreen>
     with WidgetsBindingObserver {
   final problem = TextEditingController();
-  List<String> slots = [];
-  String? selected, bookingId;
+
+  /// Bookable types from `GET /instant/species`, pet birds nested.
+  List<BookingSpecies> species = const [];
+
+  /// The owner's registered animals from `GET /animals`.
+  List<BookingAnimal> animals = const [];
+
+  /// The animal this booking is for: a registered one, or a species picked
+  /// before one was registered.
+  BookingAnimal? animal;
+  List<String> recentAnimalIds = const [];
+  String? bookingId;
+
+  /// The chosen start of a scheduled appointment, UTC ISO.
+  String? slotStart;
+
   bool busy = false, loading = true, failed = false, paid = false;
-  List<Map<String, dynamic>> species = [];
-  String? speciesCode;
-  bool selectingBird = false;
-  String? breed;
-  String? animalAge;
-  List<Map<String, dynamic>> ownedAnimals = [];
-  String? selectedAnimalId;
-  int animalFieldRevision = 0;
-  bool speciesConfirmed = false;
   num? balance;
-  bool instantLoading = false, instantFailed = false;
   String? topUpId;
   String? paymentUrl, paymentReturnUrl, topUpUrl, topUpReturnUrl;
   String? error;
+  String? currentFee;
+
+  /// The gig being booked. It changes with the animal, because every species
+  /// has its own gig and fee.
+  Map<String, dynamic>? currentService;
   String t(String bn, String en) => _authCopy(widget.language, bn, en);
+  bool get english => widget.language == AppLanguage.english;
+
   @override
   void initState() {
     super.initState();
-    if (widget.initialAnimal != null) selectOwnedAnimal(widget.initialAnimal!);
     WidgetsBinding.instance.addObserver(this);
-    if (widget.instant) {
-      loading = false;
-      loadInstant();
-    } else {
-      loadSlots();
-      loadSpeciesOptional();
-    }
+    problem.addListener(_onProblemChanged);
+    currentFee = widget.fee;
+    currentService = widget.service;
+    ProviderTraffic.of(widget.api).contacted('DOCTOR', widget.doctorId);
+    load();
   }
 
-  /// For a scheduled appointment the species pick is a head-start for the doctor, not a
-  /// requirement, so a failure here is silent: it just leaves the picker empty and submit()
-  /// still works without it.
-  Future<void> loadSpeciesOptional() async {
+  /// The scheduled path
+  /// has to rebuild as the field is typed.
+  void _onProblemChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      failed = false;
+    });
+    final data = BookingData(widget.api);
     try {
-      final data = await widget.api.telemedRequest(
-        'GET',
-        '/api/telemed/instant/species',
+      // The animal list is what this screen is for, so a failure there is fatal
+      // and the operator gets the retry card. The species list only feeds the
+      // filters and the add-animal flow, and the wallet only decorates the
+      // instant path, so both degrade instead of blocking the form.
+      final rows = await data.loadSpecies().catchError(
+        (Object _) => const <BookingSpecies>[],
+      );
+      final owned = await data.loadAnimals();
+      final wallet = widget.instant
+          ? await data.loadWalletBalance().catchError((Object _) => null)
+          : null;
+      final recent = await data.loadRecentAnimalIds().catchError(
+        (Object _) => const <String>[],
       );
       if (!mounted) return;
-      final rows = (data['species'] as List? ?? [])
-          .whereType<Map>()
-          .map(Map<String, dynamic>.from)
-          .toList();
       setState(() {
         species = rows;
-        if (speciesCode == null && widget.initialSpecies != null) {
-          for (final row in rows.expand(
-            (r) => [
-              r,
-              ...(r['children'] as List? ?? []).whereType<Map>().map(
-                Map<String, dynamic>.from,
-              ),
-            ],
-          )) {
-            if (row['code'] == widget.initialSpecies ||
-                row['bookingSpecies'] == widget.initialSpecies) {
-              speciesCode = row['code'] as String;
-              break;
-            }
-          }
-        }
+        animals = owned;
+        balance = wallet;
+        recentAnimalIds = recent;
+        _attachPreselection();
+        loading = false;
       });
     } catch (_) {
-      // Non-fatal: the picker just stays empty.
-    }
-  }
-
-  Future<void> loadInstant() async {
-    if (mounted) {
-      setState(() {
-        instantLoading = true;
-        instantFailed = false;
-      });
-    }
-    try {
-      final data = await Future.wait([
-        widget.api.telemedRequest('GET', '/api/telemed/instant/species'),
-        widget.api.telemedRequest('GET', '/api/telemed/instant/wallet'),
-        if (widget.initialSpecies == null)
-          widget.api.registryGet('/animals').catchError((Object _) => <String, dynamic>{}),
-      ]);
       if (!mounted) return;
-      final rows = (data[0]['species'] as List? ?? [])
-          .whereType<Map>()
-          .map(Map<String, dynamic>.from)
-          .toList();
       setState(() {
-        species = rows;
-        balance = data[1]['balanceBdt'] as num?;
-        if (data.length > 2) {
-          ownedAnimals = (data[2]['animals'] as List? ?? []).whereType<Map>().map(Map<String, dynamic>.from).toList();
-          if (selectedAnimalId == null && speciesCode == null && ownedAnimals.isNotEmpty) {
-            selectOwnedAnimal(ownedAnimals.first);
-          }
-        }
-        if (speciesCode == null && widget.initialSpecies != null) {
-          for (final row in rows.expand(
-            (r) => [
-              r,
-              ...(r['children'] as List? ?? []).whereType<Map>().map(
-                Map<String, dynamic>.from,
-              ),
-            ],
-          )) {
-            if (row['code'] == widget.initialSpecies ||
-                row['bookingSpecies'] == widget.initialSpecies) {
-              speciesCode = row['code'] as String;
-              break;
-            }
-          }
-        }
+        loading = false;
+        failed = true;
       });
-    } catch (_) {
-      if (mounted) setState(() => instantFailed = true);
-    } finally {
-      if (mounted) setState(() => instantLoading = false);
     }
   }
 
-  void selectOwnedAnimal(Map<String, dynamic> row) {
-    final animalSpecies = row['species'] is Map ? row['species'] as Map : const {};
-    final animalBreed = row['breed'] is Map ? row['breed'] as Map : const {};
-    selectedAnimalId = row['id']?.toString();
-    speciesCode = animalSpecies['code']?.toString();
-    breed = (animalBreed[widget.language == AppLanguage.english ? 'labelEn' : 'labelBn'] ?? row['breedNote'])?.toString();
-    final months = row['ageMonths'];
-    animalAge = months == null ? null : widget.language == AppLanguage.english ? '$months months' : '${_numLabel(months, false)} মাস';
-    animalFieldRevision++;
+  /// First registered animal, or the species the caller arrived with.
+  void _attachPreselection() {
+    if (animal != null) return;
+    final seeded = widget.initialAnimal;
+    if (seeded != null) {
+      final parsed = BookingAnimal.parse(seeded);
+      if (parsed != null) {
+        animal = parsed;
+        return;
+      }
+    }
+    final wanted = widget.initialSpecies;
+    if (wanted != null) {
+      for (final row in species.expand((entry) => entry.flatten())) {
+        if (row.code == wanted || row.bookingSpecies == wanted) {
+          animal = BookingAnimal.species(row, widget.language);
+          return;
+        }
+      }
+    }
+    if (animals.isNotEmpty) animal = animals.first;
+  }
+
+  Future<void> chooseAnimal() async {
+    final picked = await showBookingAnimalPicker(
+      context,
+      api: widget.api,
+      language: widget.language,
+      animals: animals,
+      species: species,
+      selected: animal,
+      recentIds: recentAnimalIds,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => animal = picked);
+    if (widget.service != null) {
+      try {
+        final profile = await widget.api.publicDoctorProfile(
+          widget.doctorId,
+          species: picked.bookingSpecies,
+        );
+        final options = (profile['services'] as List? ?? [])
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .where((s) {
+              final modes = (s['bookingModes'] as List? ?? []);
+              return (s['mode'] == 'ONLINE_CONSULTATION' ||
+                      (widget.instant && s['mode'] == 'EMERGENCY_CALL')) &&
+                  (modes.isEmpty ||
+                      modes.contains(widget.instant ? 'INSTANT' : 'SCHEDULED'));
+            })
+            .toList();
+        final next =
+            options
+                .where((s) => s['id'] == widget.service?['id'])
+                .firstOrNull ??
+            options
+                .where((s) => s['mode'] == widget.service?['mode'])
+                .firstOrNull ??
+            options.firstOrNull;
+        if (!mounted) return;
+        setState(() {
+          currentService = next;
+          currentFee = widget.instant
+              ? instantFee(next)
+              : next?['priceBdt']?.toString();
+          error = next == null
+              ? t('এই প্রাণীর জন্য এই সেবা নেই', 'No service for this animal')
+              : null;
+        });
+      } catch (_) {
+        if (mounted) {
+          setState(
+            () => error = t(
+              'সেবা যাচাই করা যায়নি।',
+              'Could not verify service.',
+            ),
+          );
+        }
+      }
+    }
   }
 
   @override
@@ -2516,37 +3102,53 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    problem.removeListener(_onProblemChanged);
     problem.dispose();
     super.dispose();
   }
 
-  Future<void> loadSlots() async {
-    if (mounted) {
-      setState(() {
-        loading = true;
-        failed = false;
-      });
-    }
-    try {
-      final data = await widget.api.publicDoctorProfile(
-        widget.doctorId,
-        slots: true,
+  /// Screen 4 owns the slot grid; this only carries the result forward.
+  Future<void> chooseTime() async {
+    if (busy || bookingId != null) return;
+    if (!_problemOk) {
+      setState(
+        () => error = t(
+          'কমপক্ষে ৩ অক্ষরে সমস্যাটি লিখুন।',
+          'Describe the problem in at least 3 characters.',
+        ),
       );
-      if (mounted) {
-        setState(() {
-          slots = (data['slots'] as List).whereType<String>().toList();
-          loading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          loading = false;
-          failed = true;
-        });
-      }
+      return;
     }
+    final chosen = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => BookingTimeScreen(
+          api: widget.api,
+          language: widget.language,
+          doctorId: widget.doctorId,
+          doctorName: widget.doctorName,
+          animalLabel: animal == null
+              ? t('প্রাণী বাছা হয়নি', 'No animal chosen')
+              : [
+                  if (animal!.hasName) animal!.name!,
+                  animal!.speciesLabel(widget.language),
+                ].join(' · '),
+          serviceLabel:
+              currentService?['title']?.toString() ??
+              (widget.consultationTypeLabel ??
+                  t('অনলাইন কনসালটেশন', 'Online consultation')),
+          fee: currentFee,
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      slotStart = chosen;
+      error = null;
+    });
+    await reviewPayment();
   }
+
+  bool get _problemOk => problem.text.trim().length >= 3;
 
   Future<void> openPayment(String url, {String? returnUrl}) async {
     final uri = Uri.tryParse(url);
@@ -2597,7 +3199,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen>
             ? t('টাকা যোগ করা যায়নি।', 'Top up failed.')
             : null;
       });
-      await loadInstant();
+      await load();
     } else {
       setState(
         () => error = t(
@@ -2683,28 +3285,127 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen>
     }
   }
 
+  /// Design 3.5: before anything is charged the server re-verifies that the
+  /// doctor really takes instant calls right now (`GET /instant/offer` uses the
+  /// same gate as `POST /instant/requests`). A network failure is never proof of
+  /// unavailability — the server still re-checks when the request is created.
+  Future<bool> _checkInstantOffer() async {
+    try {
+      // The fee and the instant permission belong to one gig for one species.
+      final code = animal?.speciesCode ?? widget.initialSpecies;
+      final query = Uri(
+        queryParameters: {
+          'doctorProfileId': widget.doctorId,
+          if (currentService?['id'] != null)
+            'offeringId': currentService!['id'].toString(),
+          if (code != null) 'animalSpeciesCode': code,
+        },
+      ).query;
+      final result = await widget.api.telemedRequest(
+        'GET',
+        '/api/telemed/instant/offer?$query',
+      );
+      return result['available'] == true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Clear message + alternative when the doctor just went offline (design 3.5).
+  Future<void> _offerScheduledFallback() async {
+    final goScheduled = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t('ডাক্তার এখন অনলাইনে নেই', 'Doctor is offline now')),
+        content: Text(
+          t(
+            'ডাক্তার এই মুহূর্তে জরুরি কল নিচ্ছেন না। চাইলে সময় নির্ধারণ করে বুক করতে পারেন।',
+            'The doctor is not taking urgent calls right now. You can book a scheduled consultation instead.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(t('ফিরে যান', 'Back')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(t('সময় নিন', 'Schedule')),
+          ),
+        ],
+      ),
+    );
+    if (goScheduled != true || !mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DoctorBookingScreen(
+          api: widget.api,
+          language: widget.language,
+          doctorId: widget.doctorId,
+          doctorName: widget.doctorName,
+          instant: false,
+          service: currentService,
+          fee: currentService?['priceBdt']?.toString() ?? currentFee,
+          initialSpecies: animal?.speciesCode ?? widget.initialSpecies,
+          initialAnimal: widget.initialAnimal,
+          consultationTypeLabel: widget.consultationTypeLabel,
+        ),
+      ),
+    );
+  }
+
   Future<void> reviewPayment() async {
     if (busy || bookingId != null) return;
-    if (speciesCode == null || (!widget.instant && (selected == null || problem.text.trim().length < 3))) {
-      setState(() => error = t('প্রয়োজনীয় তথ্য বাছুন।', 'Complete the required details.'));
+    if (widget.instant && animal == null) {
+      setState(
+        () =>
+            error = t('প্রাণী বাছুন বা যোগ করুন।', 'Choose or add an animal.'),
+      );
       return;
     }
-    final row = species.expand((r) => [r, ...(r['children'] as List? ?? []).whereType<Map>().map(Map<String, dynamic>.from)])
-      .where((r) => r['code'] == speciesCode).firstOrNull;
-    final animal = row?[widget.language == AppLanguage.english ? 'labelEn' : 'labelBn']?.toString() ?? speciesCode!;
-    final wallet = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PaymentConsentScreen(
-      language: widget.language, doctor: widget.doctorName ?? '—', animal: animal,
-      type: widget.consultationTypeLabel ?? (widget.instant ? t('জরুরি', 'Urgent') : t('পরামর্শ', 'Consultation')),
-      fee: widget.fee ?? '—', balance: widget.instant ? balance : null, allowWallet: widget.instant,
-    )));
+    if (!widget.instant && !_problemOk) {
+      setState(
+        () => error = t(
+          'কমপক্ষে ৩ অক্ষরে সমস্যাটি লিখুন।',
+          'Describe the problem in at least 3 characters.',
+        ),
+      );
+      return;
+    }
+    if (widget.instant && !await _checkInstantOffer()) {
+      await _offerScheduledFallback();
+      return;
+    }
+    final chosen = animal;
+    final animalLabel = chosen == null
+        ? t('প্রাণী বাছা হয়নি', 'No animal chosen')
+        : chosen.hasName
+        ? '${chosen.name!} (${chosen.speciesLabel(widget.language)})'
+        : chosen.speciesLabel(widget.language);
+    final wallet = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PaymentConsentScreen(
+          language: widget.language,
+          doctor: widget.doctorName ?? '—',
+          animal: animalLabel,
+          type:
+              widget.consultationTypeLabel ??
+              (widget.instant
+                  ? t('জরুরি', 'Urgent')
+                  : t('পরামর্শ', 'Consultation')),
+          fee: currentFee ?? '—',
+          balance: widget.instant ? balance : null,
+          allowWallet: widget.instant,
+        ),
+      ),
+    );
     if (wallet != null && mounted) await submit(useWallet: wallet);
   }
 
   Future<void> submit({bool useWallet = false}) async {
     if (busy || bookingId != null) return;
-    if ((widget.instant && speciesCode == null) ||
-        (!widget.instant && problem.text.trim().length < 3) ||
-        (!widget.instant && selected == null)) {
+    if ((widget.instant && animal == null) ||
+        (!widget.instant && (!_problemOk || slotStart == null))) {
       setState(
         () => error = t(
           'প্রাণীর ধরন বা প্রযোজ্য তথ্য বাছুন।',
@@ -2717,6 +3418,17 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen>
       busy = true;
       error = null;
     });
+    final chosen = animal;
+    final breedLine = chosen?.breedLabel(widget.language);
+    // `problem` is the only free-text field the doctor receives, so the animal
+    // name, breed and age ride along with it. The server caps it at 500.
+    final description = [
+      problem.text.trim(),
+      if (chosen != null && chosen.hasName) chosen.name!,
+      if (breedLine != null) '${t('জাত', 'Breed')}: $breedLine',
+      if (chosen?.ageMonths != null)
+        '${t('বয়স', 'Age')}: ${bookingAgeLabel(chosen!.ageMonths, english)}',
+    ].where((part) => part.isNotEmpty).join('\n');
     try {
       final data = await widget.api.telemedRequest(
         'POST',
@@ -2725,21 +3437,21 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen>
             : '/api/telemed/appointments',
         {
           'doctorProfileId': widget.doctorId,
-          'problem': [
-            problem.text.trim(),
-            if (widget.initialAnimal?['name'] != null) widget.initialAnimal!['name'].toString(),
-            if (breed?.trim().isNotEmpty == true)
-              '${t('জাত', 'Breed')}: ${breed!.trim()}',
-            if (animalAge?.trim().isNotEmpty == true)
-              '${t('বয়স', 'Age')}: ${animalAge!.trim()}',
-          ].where((part) => part.isNotEmpty).join('\n'),
-          if (widget.instant) 'animalSpeciesCode': speciesCode,
-          if (widget.instant && selectedAnimalId != null) 'animalId': selectedAnimalId,
-          if (!widget.instant && speciesCode != null)
-            'animalSpeciesCode': speciesCode,
+          'problem': description.length <= 500
+              ? description
+              : description.substring(0, 500),
+          // Instant keeps the discovery code the doctor is shown; the scheduled
+          // route validates `/^[a-z0-9_]{2,40}$/` and silently drops codes it
+          // does not find in the catalog.
+          if (widget.instant && chosen != null)
+            'animalSpeciesCode': chosen.speciesCode,
+          if (widget.instant && chosen?.registered == true)
+            'animalId': chosen!.id,
+          if (!widget.instant && chosen != null)
+            'animalSpeciesCode': chosen.speciesCode,
           if (widget.instant) 'payWith': useWallet ? 'WALLET' : 'GATEWAY',
-          if (!widget.instant) 'start': selected,
-          if (widget.service != null) 'offeringId': widget.service!['id'],
+          if (!widget.instant) 'start': slotStart,
+          if (currentService != null) 'offeringId': currentService!['id'],
         },
       );
       if (!mounted) return;
@@ -2848,1004 +3560,228 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen>
     }
   }
 
-  String slotLabel(String value) {
-    final d = DateTime.parse(value).toUtc().add(const Duration(hours: 6));
-    const en = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const bn = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
-    return '${(widget.language == AppLanguage.english ? en : bn)[d.weekday % 7]} ${d.day}/${d.month} · ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  @override
+  Widget build(BuildContext context) =>
+      TelemedTheme(child: Builder(builder: _buildBookingScreen));
+
+  /// Screen 1, and the two states that stand in for it once a request exists:
+  /// payment pending, and paid.
+  Widget _buildBookingScreen(BuildContext context) {
+    if (paid) {
+      if (widget.instant && bookingId != null) {
+        return InstantWaitingScreen(
+          api: widget.api,
+          id: bookingId!,
+          language: widget.language,
+          doctorName: widget.doctorName,
+        );
+      }
+      return _buildConfirmed(context);
+    }
+    if (bookingId != null) return _buildPaymentPending(context);
+    final chosen = animal;
+    final canAdvance = widget.instant
+        ? chosen != null
+        : _problemOk && !loading && !failed;
+    return BookingScreenView(
+      api: widget.api,
+      language: widget.language,
+      instant: widget.instant,
+      title: widget.instant
+          ? t('জরুরি কল বুকিং', 'Urgent call booking')
+          : t('অ্যাপয়েন্টমেন্ট বুকিং', 'Appointment booking'),
+      subtitle: widget.instant ? null : t('ধাপ ১ / ৩', 'Step 1 / 3'),
+      doctorName: widget.doctorName,
+      doctorDetail:
+          currentService?['title']?.toString() ??
+          (widget.instant
+              ? t('জরুরি অনলাইন পরামর্শ', 'Urgent online consultation')
+              : t('অনলাইন কনসালটেশন', 'Online consultation')),
+      animal: chosen,
+      fee: currentFee,
+      onChangeAnimal: chooseAnimal,
+      problem: problem,
+      problemRequired: !widget.instant,
+      problemOk: _problemOk,
+      balance: widget.instant ? balance : null,
+      onTopUp: topUp,
+      busy: busy,
+      loading: loading,
+      failed: failed,
+      onRetry: load,
+      error: error,
+      actionLabel: _actionLabel(chosen),
+      onAction: !canAdvance
+          ? null
+          : widget.instant
+          ? reviewPayment
+          : chooseTime,
+      onBack: () => Navigator.maybePop(context),
+    );
   }
 
-  Widget _ownedAnimalSelector() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(t('আমার প্রাণী', 'My animals'), style: TelemedTheme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-    const SizedBox(height: 8),
-    Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final row in ownedAnimals)
-        ChoiceChip(
-          selected: selectedAnimalId == row['id']?.toString(),
-          label: Text([
-            row['name'] ?? row['tagNumber'],
-            if (row['species'] is Map) (row['species'] as Map)[widget.language == AppLanguage.english ? 'labelEn' : 'labelBn'],
-          ].whereType<Object>().join(' · ')),
-          onSelected: (_) => setState(() => selectOwnedAnimal(row)),
-        ),
-      ActionChip(label: Text(t('+ নতুন', '+ New')), onPressed: () => setState(() {
-        selectedAnimalId = null; speciesCode = null; breed = null; animalAge = null; animalFieldRevision++;
-      })),
-    ]),
-    const SizedBox(height: 16),
-  ]);
+  String _actionLabel(BookingAnimal? chosen) {
+    if (widget.instant) {
+      if (chosen == null) return t('প্রাণী বাছুন', 'Choose an animal');
+      final fee = currentFee;
+      final start = t('জরুরি কল শুরু করুন', 'Start urgent call');
+      return fee == null || fee.trim().isEmpty
+          ? start
+          : '$start · ৳${bookingMoney(fee, english)}';
+    }
+    return t('পরবর্তী · সময়', 'Next · Time');
+  }
 
-  /// Species picker for patient booking. Uses live catalog data and keeps the existing
-  /// instant/scheduled submission contract unchanged.
-  List<Widget> _speciesPicker() => [
-    if (widget.initialSpecies != null) ...[
-      Text(t('আমার প্রাণী', 'My animal'), style: TelemedTheme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 8),
-      Wrap(spacing: 8, children: [
-        Chip(avatar: const Icon(Icons.check, size: 14), label: Text(
-          (species.expand((r) => [r, ...(r['children'] as List? ?? []).whereType<Map>().map(Map<String, dynamic>.from)])
-            .where((r) => r['code'] == speciesCode).firstOrNull?[widget.language == AppLanguage.english ? 'labelEn' : 'labelBn']
-            ?? speciesCode ?? '—').toString())),
-        ActionChip(label: Text(t('পরিবর্তন', 'Change')), onPressed: () => setState(() => speciesCode = null)),
-      ]),
-      if (speciesCode == null) TextButton(onPressed: () => setState(() => speciesConfirmed = false),
-        child: Text(t('প্রাণীর ধরন বাছুন', 'Choose animal type'))),
-      const SizedBox(height: 8),
-    ] else ...[
-    Text(
-      t('কোন ধরনের প্রাণী?', 'Which type of animal?'),
-      style: TelemedTheme.of(context).textTheme.titleSmall
-          ?.copyWith(fontWeight: FontWeight.w700),
-    ),
-    const SizedBox(height: 8),
-    ],
-
-    if (species.isEmpty)
-      Text(
-        t(
-          'এখন কোনো প্রাণীর ধরন পাওয়া যাচ্ছে না।',
-          'No animal types are available.',
-        ),
-      )
-    else
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final rows = <Map<String, dynamic>>[];
-          for (final parent in species) {
-            rows.add(parent);
-            if (parent['children'] is List) {
-              rows.addAll(
-                (parent['children'] as List).whereType<Map>().map(
-                  Map<String, dynamic>.from,
-                ),
-              );
-            }
-          }
-          final visible = widget.initialSpecies == null || speciesCode == null
-              ? rows
-              : rows.where((row) => row['code'] == speciesCode).toList();
-          final columns = constraints.maxWidth >= 520 ? 4 : 3;
-          return GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: widget.initialSpecies != null ? 1.55 : 1.05,
-              mainAxisExtent: MediaQuery.textScalerOf(context).scale(14) > 17
-                  ? 88
-                  : null,
-            ),
-            itemCount: visible.length,
-            itemBuilder: (context, index) {
-              final row = visible[index];
-              final code = row['code']?.toString();
-              final label =
-                  (widget.language == AppLanguage.english
-                          ? row['labelEn']
-                          : row['labelBn'])
-                      ?.toString() ??
-                  code ??
-                  '';
-              final selected = speciesCode == code;
-              return Semantics(
-                button: true,
-                selected: selected,
-                label: label,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: busy || (widget.initialSpecies != null && speciesCode != null)
-                      ? null
-                      : () => setState(() {
-                          selectingBird = false;
-                          if (speciesCode != code && selectedAnimalId != null) {
-                            selectedAnimalId = null; breed = null; animalAge = null; animalFieldRevision++;
-                          }
-                          speciesCode = code;
-                        }),
-                  child: Ink(
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? TelemedTheme.of(context).colorScheme.primaryContainer
-                          : TelemedTheme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: selected
-                            ? TelemedTheme.of(context).colorScheme.primary
-                            : TelemedTheme.of(context).colorScheme.outlineVariant,
-                        width: selected ? 2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircleAvatar(
-                          radius: 17,
-                          backgroundColor: TelemedTheme.of(context)
-                              .colorScheme
-                              .primaryContainer,
-                          foregroundColor: TelemedTheme.of(context)
-                              .colorScheme
-                              .onPrimaryContainer,
-                          child: Text(label.characters.firstOrNull ?? '?'),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          label,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: selected
-                                ? TelemedTheme.of(context).colorScheme.primary
-                                : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      ),
-    if (species.isNotEmpty) ...[
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: TextFormField(
-              key: ValueKey('breed.$animalFieldRevision'),
-              initialValue: breed,
-              decoration: InputDecoration(
-                labelText: t('জাত (জানা থাকলে)', 'Breed (optional)'),
-              ),
-              onChanged: (v) => breed = v,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 2,
-            child: TextFormField(
-              key: ValueKey('age.$animalFieldRevision'),
-              initialValue: animalAge,
-              decoration: InputDecoration(labelText: t('বয়স', 'Age')),
-              onChanged: (v) => animalAge = v,
-            ),
-          ),
-        ],
-      ),
-    ],
-    const SizedBox(height: 12),
-    Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: TelemedTheme.of(context).colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.warning_amber_outlined,
-            size: 18,
-            color: TelemedTheme.of(context).colorScheme.onSecondaryContainer,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              t(
-                'আপনার বাছাই অনুযায়ী ডাক্তার ঠিক প্রশ্নগুলো পাঠাবেন। ভুল হলে ডাক্তার ঠিক করে নেবেন।',
-                'Your doctor will send questions for this animal. They can correct it if needed.',
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  ];
-
-  Widget _legacyEmergencyBuild(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        widget.instant
+  /// Paid: the money left the wallet, the appointment is on the doctor's list.
+  Widget _buildConfirmed(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: BookingHeader(
+        language: widget.language,
+        title: widget.instant
             ? t('জরুরি কল বুকিং', 'Urgent call booking')
-            : t('অ্যাপয়েন্টমেন্ট', 'Appointment'),
+            : t('অ্যাপয়েন্টমেন্ট বুকিং', 'Appointment booking'),
+        onBack: () => Navigator.maybePop(context),
       ),
-    ),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (paid) ...[
-          Icon(
-            Icons.check_circle_outline,
-            size: 48,
-            color: Theme.of(context).colorScheme.primary,
+      body: BookingBody(
+        children: [
+          const SizedBox(height: TelemedTokens.spaceXL),
+          Center(
+            child: Container(
+              width: 72,
+              height: 72,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.check_circle_outline,
+                size: 36,
+                color: scheme.primary,
+              ),
+            ),
           ),
+          const SizedBox(height: TelemedTokens.spaceLG),
           Text(
             t('পেমেন্ট নিশ্চিত হয়েছে।', 'Payment confirmed.'),
-            style: Theme.of(context).textTheme.titleLarge,
+            textAlign: TextAlign.center,
+            style: BookingType.headerTitle(context),
           ),
-          if (widget.instant)
-            FilledButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => InstantWaitingScreen(api: widget.api, id: bookingId!,
-                language: widget.language, doctorName: widget.doctorName),
-            )), child: Text(t('অপেক্ষার অবস্থা দেখুন', 'View waiting status'))),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pushReplacement(
-              MaterialPageRoute<void>(
-                builder: (_) => TelemedAppointmentsPage(
-                  request: widget.api.telemedRequest,
-                  download: widget.api.telemedDownload,
-                  english: widget.language == AppLanguage.english,
-                ),
+          const SizedBox(height: TelemedTokens.spaceSM),
+          Text(
+            widget.instant
+                ? t(
+                    'আপনার জরুরি পরামর্শের অবস্থা এখানে দেখা যাবে।',
+                    'Your urgent consultation status will appear here.',
+                  )
+                : t(
+                    'নির্ধারিত সময়ের আগে অ্যাপয়েন্টমেন্ট তালিকায় বিস্তারিত দেখুন।',
+                    'See the details in your appointments before the scheduled time.',
+                  ),
+            textAlign: TextAlign.center,
+            style: BookingType.body(context)
+                .copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+      bottomNavigationBar: BookingFooter(
+        child: BookingPrimaryAction(
+          label: t('অ্যাপয়েন্টমেন্ট দেখুন', 'View appointments'),
+          onPressed: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute<void>(
+              builder: (_) => TelemedAppointmentsPage(
+                request: widget.api.telemedRequest,
+                download: widget.api.telemedDownload,
+                english: english,
               ),
             ),
-            child: Text(t('অ্যাপয়েন্টমেন্ট দেখুন', 'View appointments')),
           ),
-        ] else if (bookingId != null) ...[
+        ),
+      ),
+    );
+  }
+
+  /// A request exists but its money has not landed yet.
+  Widget _buildPaymentPending(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: BookingHeader(
+        language: widget.language,
+        title: t('পেমেন্ট যাচাই', 'Verify payment'),
+        subtitle: t('ধাপ ৩ / ৩', 'Step 3 / 3'),
+        onBack: () => Navigator.maybePop(context),
+      ),
+      body: BookingBody(
+        children: [
+          const SizedBox(height: TelemedTokens.spaceXL),
+          Icon(Icons.hourglass_top, size: 40, color: scheme.primary),
+          const SizedBox(height: TelemedTokens.spaceMD),
           Text(
             t(
               'পেমেন্ট সম্পন্ন করে যাচাই করুন।',
               'Complete payment, then verify it here.',
             ),
+            textAlign: TextAlign.center,
+            style: BookingType.body(context),
           ),
-          FilledButton(
-            onPressed: busy ? null : verify,
-            child: Text(t('পেমেন্ট যাচাই', 'Verify payment')),
-          ),
-          if (paymentUrl != null)
-            OutlinedButton(
-              onPressed: busy ? null : () => resumePayment(),
-              child: Text(t('পেমেন্ট চালিয়ে যান', 'Continue payment')),
-            ),
-        ] else if (widget.instant) ...[
-          if (instantLoading)
-            const LinearProgressIndicator()
-          else if (instantFailed)
-            _DashboardError(language: widget.language, onRetry: loadInstant)
-          else ...[
-            Card(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.bolt_outlined,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            t(
-                              'জরুরি অনলাইন পরামর্শ',
-                              'Emergency online consultation',
-                            ),
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (widget.doctorName?.isNotEmpty == true) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            foregroundColor: Theme.of(context)
-                                .colorScheme
-                                .onPrimaryContainer,
-                            child: const Icon(Icons.person_outline),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              widget.doctorName!,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (widget.service?['title'] is String)
-                      Text(widget.service!['title'] as String),
-                    const SizedBox(height: 8),
-                    Text(
-                      t(
-                        'পরামর্শ ফি ৳${widget.fee ?? '—'}',
-                        'Consultation fee ৳${widget.fee ?? '—'}',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      t(
-                        'ডাক্তার গ্রহণ করার জন্য সর্বোচ্চ ১০ মিনিট সময় পাবেন।',
-                        'The doctor has up to 10 minutes to accept.',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              t('কোন প্রাণীর জন্য?', 'Which animal?'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            if (species.isEmpty)
-              Text(
-                t(
-                  'এখন কোনো প্রাণীর ধরন পাওয়া যাচ্ছে না।',
-                  'No animal types are available.',
-                ),
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final row
-                      in species
-                          .expand(
-                            (r) => [
-                              r,
-                              if (widget.initialSpecies != null)
-                                ...(r['children'] as List? ?? [])
-                                    .whereType<Map>()
-                                    .map(Map<String, dynamic>.from),
-                            ],
-                          )
-                          .where(
-                            (row) =>
-                                widget.initialSpecies == null ||
-                                row['code'] == speciesCode,
-                          ))
-                    if (widget.initialSpecies != null)
-                      Chip(
-                        avatar: const Icon(
-                          Icons.check_circle_outline,
-                          size: 18,
-                        ),
-                        label: Text(
-                          (widget.language == AppLanguage.english
-                                  ? row['labelEn']
-                                  : row['labelBn'])
-                              .toString(),
-                        ),
-                      )
-                    else
-                      ChoiceChip(
-                        label: Text(
-                          (widget.language == AppLanguage.english
-                                  ? row['labelEn']
-                                  : row['labelBn'])
-                              .toString(),
-                        ),
-                        selected:
-                            speciesCode == row['code'] ||
-                            (selectingBird && row['children'] is List),
-                        onSelected: busy || widget.initialSpecies != null
-                            ? null
-                            : (_) => setState(() {
-                                selectingBird = row['children'] is List;
-                                speciesCode = selectingBird
-                                    ? null
-                                    : row['code'] as String;
-                              }),
-                      ),
-                ],
-              ),
-            if (selectingBird && widget.initialSpecies == null) ...[
-              const SizedBox(height: 12),
-              _BirdSpeciesPicker(
-                species:
-                    (species.firstWhere(
-                              (r) => r['children'] is List,
-                            )['children']
-                            as List)
-                        .whereType<Map>()
-                        .map(Map<String, dynamic>.from)
-                        .toList(),
-                selected: speciesCode,
-                language: widget.language,
-                onSelected: busy
-                    ? null
-                    : (row) =>
-                          setState(() => speciesCode = row['code'] as String),
-              ),
-            ],
-            const SizedBox(height: 16),
-            TextField(
-              controller: problem,
-              maxLines: 3,
-              maxLength: 500,
-              decoration: InputDecoration(
-                labelText: t(
-                  'সমস্যার বিবরণ (ঐচ্ছিক)',
-                  'Problem description (optional)',
-                ),
-              ),
-            ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.account_balance_wallet_outlined,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            t('ওয়ালেট ব্যালেন্স', 'Wallet balance'),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                        Text('৳${balance?.toStringAsFixed(2) ?? '—'}'),
-                      ],
-                    ),
-                    TextButton.icon(
-                      onPressed: busy || topUpId != null ? null : topUp,
-                      icon: const Icon(Icons.add),
-                      label: Text(
-                        t('ওয়ালেটে টাকা যোগ করুন', 'Add money to wallet'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (topUpId != null)
-              OutlinedButton(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        setState(() {
-                          busy = true;
-                          error = null;
-                        });
-                        try {
-                          await verifyTopUp();
-                        } catch (_) {
-                          if (mounted) {
-                            setState(
-                              () => error = t(
-                                'যাচাই করা যায়নি।',
-                                'Could not verify payment.',
-                              ),
-                            );
-                          }
-                        } finally {
-                          if (mounted) setState(() => busy = false);
-                        }
-                      },
-                child: Text(t('টাকা যোগের অবস্থা যাচাই', 'Verify top up')),
-              ),
-            if (topUpId != null && topUpUrl != null)
-              TextButton(
-                onPressed: busy ? null : () => resumePayment(topUp: true),
-                child: Text(t('পেমেন্ট চালিয়ে যান', 'Continue payment')),
-              ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: busy || speciesCode == null || topUpId != null
-                  ? null
-                  : () => submit(useWallet: true),
-              icon: const Icon(Icons.account_balance_wallet_outlined),
-              label: Text(t('ওয়ালেট দিয়ে বুক করুন', 'Book with wallet')),
-            ),
-            OutlinedButton.icon(
-              onPressed: busy || speciesCode == null || topUpId != null
-                  ? null
-                  : () => submit(),
-              icon: const Icon(Icons.payments_outlined),
-              label: Text(t('অনলাইনে পেমেন্ট করুন', 'Pay online')),
-            ),
-          ],
-        ] else ...[
-          if (widget.service?['title'] is String)
-            Text(
-              widget.service!['title'] as String,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          if (widget.fee != null)
-            Text(t('ফি ৳${widget.fee}', 'Fee ৳${widget.fee}')),
-          if (!widget.instant) ...[
+          if (paymentUrl != null) ...[
+            const SizedBox(height: TelemedTokens.spaceSM),
             Text(
               t(
-                'সময় বাছুন · প্রতি স্লট ২০ মিনিট',
-                'Choose a time · 20-minute slots',
+                'পেমেন্ট উইন্ডো বন্ধ হয়ে গেলে আবার খুলুন।',
+                'If the payment window closed, open it again.',
               ),
-              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+              style: BookingType.meta(context)
+                  .copyWith(color: scheme.onSurfaceVariant),
             ),
-            Text(
-              t(
-                'সময় বাংলাদেশ সময় অনুযায়ী।',
-                'Times are shown in Bangladesh time.',
-              ),
-            ),
-            if (loading)
-              const LinearProgressIndicator()
-            else if (failed)
-              TextButton(
-                onPressed: loadSlots,
-                child: Text(t('আবার চেষ্টা করুন', 'Retry')),
-              )
-            else if (slots.isEmpty)
-              Text(t('এই সপ্তাহে সময় নেই।', 'No times available this week.'))
-            else
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final slot in slots)
-                    ChoiceChip(
-                      label: Text(slotLabel(slot)),
-                      selected: selected == slot,
-                      onSelected: (_) => setState(() => selected = slot),
-                    ),
-                ],
-              ),
-            const SizedBox(height: 16),
           ],
-          TextField(
-            controller: problem,
-            maxLines: 4,
-            maxLength: 500,
-            decoration: InputDecoration(
-              labelText: t('সমস্যার সংক্ষিপ্ত বিবরণ', 'Describe the problem'),
-            ),
-          ),
-          FilledButton(
-            onPressed: busy ? null : submit,
-            child: Text(t('পেমেন্টে যান', 'Continue to payment')),
-          ),
-        ],
-        if (busy) const LinearProgressIndicator(),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
+          if (error != null) ...[
+            const SizedBox(height: TelemedTokens.spaceLG),
+            Text(
               error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-      ],
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.instant && widget.initialSpecies != null && widget.consultationTypeLabel == null) {
-      return _buildTelemedContent(context);
-    }
-    return TelemedTheme(child: Builder(builder: _buildTelemedContent));
-  }
-
-  Widget _buildTelemedContent(BuildContext context) {
-    if (widget.instant && widget.initialSpecies != null && widget.consultationTypeLabel == null) {
-      return _legacyEmergencyBuild(context);
-    }
-    if (widget.instant && widget.initialSpecies == null && !speciesConfirmed && !paid && bookingId == null) {
-      return Scaffold(
-        appBar: AppBar(
-          centerTitle: false,
-          leading: BackButton(onPressed: () => Navigator.maybePop(context)),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(t('প্রাণীর ধরন', 'Animal type')),
-              Text(
-                t('ধাপ ১ / ৩ · অনুরোধ', 'Step 1 / 3 · Request'),
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ],
-          ),
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (instantLoading)
-                      const Center(child: CircularProgressIndicator())
-                    else if (instantFailed)
-                      _DashboardError(
-                        language: widget.language,
-                        onRetry: loadInstant,
-                      )
-                    else ...[
-                      _ownedAnimalSelector(),
-                      ..._speciesPicker(),
-                    ],
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed:
-                        speciesCode == null || instantLoading || instantFailed
-                        ? null
-                        : () => setState(() => speciesConfirmed = true),
-                    child: Text(
-                      t(
-                        'পরবর্তী · সমস্যার বিবরণ',
-                        'Next · Describe the problem',
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    if (paid && widget.instant && bookingId != null) {
-      return InstantWaitingScreen(api: widget.api, id: bookingId!, language: widget.language, doctorName: widget.doctorName);
-    }
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.instant
-              ? t('জরুরি কল বুকিং', 'Urgent call booking')
-              : t('অ্যাপয়েন্টমেন্ট', 'Appointment'),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (paid) ...[
-            Center(
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundColor: Theme.of(context)
-                        .colorScheme
-                        .primaryContainer,
-                    foregroundColor: Theme.of(context)
-                        .colorScheme
-                        .onPrimaryContainer,
-                    child: const Icon(Icons.check_circle_outline, size: 36),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    t('পেমেন্ট নিশ্চিত হয়েছে।', 'Payment confirmed.'),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    t(
-                      'আপনার জরুরি পরামর্শের অবস্থা এখানে দেখা যাবে।',
-                      'Your urgent consultation status will appear here.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pushReplacement(
-                  MaterialPageRoute<void>(
-                    builder: (_) => TelemedAppointmentsPage(
-                      request: widget.api.telemedRequest,
-                      download: widget.api.telemedDownload,
-                      english: widget.language == AppLanguage.english,
-                    ),
-                  ),
-                ),
-                child: Text(t('অ্যাপয়েন্টমেন্ট দেখুন', 'View appointments')),
-              ),
-            ),
-          ] else if (bookingId != null) ...[
-            Text(
-              t(
-                'পেমেন্ট সম্পন্ন করে যাচাই করুন।',
-                'Complete payment, then verify it here.',
-              ),
-            ),
-            FilledButton(
-              onPressed: busy ? null : verify,
-              child: Text(t('পেমেন্ট যাচাই', 'Verify payment')),
-            ),
-            if (paymentUrl != null)
-              OutlinedButton(
-                onPressed: busy ? null : () => resumePayment(),
-                child: Text(t('পেমেন্ট চালিয়ে যান', 'Continue payment')),
-              ),
-          ] else if (widget.instant) ...[
-            if (instantLoading)
-              const LinearProgressIndicator()
-            else if (instantFailed)
-              _DashboardError(language: widget.language, onRetry: loadInstant)
-            else ...[
-              Card(
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.bolt_outlined,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              t(
-                                'জরুরি অনলাইন পরামর্শ',
-                                'Emergency online consultation',
-                              ),
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (widget.doctorName?.isNotEmpty == true) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
-                              foregroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
-                              child: const Icon(Icons.person_outline),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                widget.doctorName!,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (widget.service?['title'] is String)
-                        Text(widget.service!['title'] as String),
-                      const SizedBox(height: 8),
-                      Text(
-                        t(
-                          'পরামর্শ ফি ৳${widget.fee ?? '—'}',
-                          'Consultation fee ৳${widget.fee ?? '—'}',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        t(
-                          'ডাক্তার গ্রহণ করার জন্য সর্বোচ্চ ১০ মিনিট সময় পাবেন।',
-                          'The doctor has up to 10 minutes to accept.',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            if (widget.initialSpecies != null)
-              ..._speciesPicker()
-            else
-            TextButton(
-                onPressed: busy
-                    ? null
-                    : () => setState(() => speciesConfirmed = false),
-                child: Text(
-                  t('প্রাণীর ধরন পরিবর্তন করুন', 'Change animal type'),
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: problem,
-                maxLines: 3,
-                maxLength: 500,
-                decoration: InputDecoration(
-                  labelText: t(
-                    'সমস্যার বিবরণ (ঐচ্ছিক)',
-                    'Problem description (optional)',
-                  ),
-                ),
-              ),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.account_balance_wallet_outlined,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              t('ওয়ালেট ব্যালেন্স', 'Wallet balance'),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                          Text('৳${balance?.toStringAsFixed(2) ?? '—'}'),
-                        ],
-                      ),
-                      TextButton.icon(
-                        onPressed: busy || topUpId != null ? null : topUp,
-                        icon: const Icon(Icons.add),
-                        label: Text(
-                          t('ওয়ালেটে টাকা যোগ করুন', 'Add money to wallet'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (topUpId != null)
-                OutlinedButton(
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          setState(() {
-                            busy = true;
-                            error = null;
-                          });
-                          try {
-                            await verifyTopUp();
-                          } catch (_) {
-                            if (mounted) {
-                              setState(
-                                () => error = t(
-                                  'যাচাই করা যায়নি।',
-                                  'Could not verify payment.',
-                                ),
-                              );
-                            }
-                          } finally {
-                            if (mounted) setState(() => busy = false);
-                          }
-                        },
-                  child: Text(t('টাকা যোগের অবস্থা যাচাই', 'Verify top up')),
-                ),
-              if (topUpId != null && topUpUrl != null)
-                TextButton(
-                  onPressed: busy ? null : () => resumePayment(topUp: true),
-                  child: Text(t('পেমেন্ট চালিয়ে যান', 'Continue payment')),
-                ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: busy || speciesCode == null || topUpId != null
-                    ? null
-                    : reviewPayment,
-                icon: const Icon(Icons.account_balance_wallet_outlined),
-                label: Text(t('পেমেন্ট ও সম্মতি', 'Payment and consent')),
-              ),
-            ],
-          ] else ...[
-            if (widget.service?['title'] is String)
-              Text(
-                widget.service!['title'] as String,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            if (widget.fee != null)
-              Text(t('ফি ৳${widget.fee}', 'Fee ৳${widget.fee}')),
-            const SizedBox(height: 12),
-            ..._speciesPicker(),
-            const SizedBox(height: 16),
-            if (!widget.instant) ...[
-              Text(
-                t(
-                  'সময় বাছুন · প্রতি স্লট ২০ মিনিট',
-                  'Choose a time · 20-minute slots',
-                ),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              Text(
-                t(
-                  'সময় বাংলাদেশ সময় অনুযায়ী।',
-                  'Times are shown in Bangladesh time.',
-                ),
-              ),
-              if (loading)
-                const LinearProgressIndicator()
-              else if (failed)
-                TextButton(
-                  onPressed: loadSlots,
-                  child: Text(t('আবার চেষ্টা করুন', 'Retry')),
-                )
-              else if (slots.isEmpty)
-                Text(t('এই সপ্তাহে সময় নেই।', 'No times available this week.'))
-              else
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final slot in slots)
-                      ChoiceChip(
-                        label: Text(slotLabel(slot)),
-                        selected: selected == slot,
-                        onSelected: (_) => setState(() => selected = slot),
-                      ),
-                  ],
-                ),
-              const SizedBox(height: 16),
-            ],
-            TextField(
-              controller: problem,
-              maxLines: 4,
-              maxLength: 500,
-              decoration: InputDecoration(
-                labelText: t('সমস্যার সংক্ষিপ্ত বিবরণ', 'Describe the problem'),
-              ),
-            ),
-            FilledButton(
-              onPressed: busy ? null : reviewPayment,
-              child: Text(t('পেমেন্টে যান', 'Continue to payment')),
+              textAlign: TextAlign.center,
+              style: BookingType.body(context).copyWith(color: scheme.error),
             ),
           ],
-          if (busy) const LinearProgressIndicator(),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
         ],
+      ),
+      bottomNavigationBar: BookingFooter(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (paymentUrl != null) ...[
+              SizedBox(
+                height: BookingMetrics.primaryActionHeight,
+                child: OutlinedButton(
+                  onPressed: busy ? null : () => resumePayment(),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        TelemedTokens.radiusCard,
+                      ),
+                    ),
+                    textStyle: BookingType.action(context),
+                  ),
+                  child: Text(
+                    t('পেমেন্ট চালিয়ে যান', 'Continue payment'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(height: TelemedTokens.spaceSM),
+            ],
+            BookingPrimaryAction(
+              label: busy
+                  ? t('যাচাই হচ্ছে…', 'Verifying…')
+                  : t('পেমেন্ট যাচাই', 'Verify payment'),
+              onPressed: busy ? null : verify,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3931,9 +3867,10 @@ class InstantWaitingScreen extends StatefulWidget {
 class _InstantWaitingScreenState extends State<InstantWaitingScreen> {
   Timer? timer;
   DateTime? deadline;
+  int responseWindowSeconds = 600;
+  Duration serverOffset = Duration.zero;
+  bool loaded = false;
   String status = 'AWAITING_DOCTOR';
-  String? lastError;
-  int? lastErrorStatusCode;
   bool failed = false, fetching = false;
   int ticks = 0;
   String t(String bn, String en) => _authCopy(widget.language, bn, en);
@@ -3963,7 +3900,16 @@ class _InstantWaitingScreenState extends State<InstantWaitingScreen> {
       if (!mounted) return;
       setState(() {
         status = nextStatus;
+        loaded = true;
+        final serverNow = DateTime.tryParse(
+          data['serverNow']?.toString() ?? '',
+        );
+        if (serverNow != null) {
+          serverOffset = serverNow.difference(DateTime.now());
+        }
         deadline = DateTime.tryParse(data['respondBy']?.toString() ?? '');
+        responseWindowSeconds =
+            (data['responseWindowSeconds'] as num?)?.toInt() ?? 600;
         failed = false;
       });
       if ([
@@ -3975,17 +3921,9 @@ class _InstantWaitingScreenState extends State<InstantWaitingScreen> {
       ].contains(status)) {
         timer?.cancel();
       }
-    } on ApiException catch (e) {
-      lastError = '${e.runtimeType}: ${e.message}';
-      lastErrorStatusCode = e.statusCode;
-      debugPrint(
-        '[InstantWaitingCard] ${e.runtimeType}: ${e.message}; statusCode=${e.statusCode}',
-      );
+    } on ApiException catch (_) {
       if (mounted) setState(() => failed = true);
-    } catch (e) {
-      lastError = '${e.runtimeType}: $e';
-      lastErrorStatusCode = null;
-      debugPrint('[InstantWaitingCard] ${e.runtimeType}: $e; statusCode=null');
+    } catch (_) {
       if (mounted) setState(() => failed = true);
     } finally {
       fetching = false;
@@ -3999,55 +3937,517 @@ class _InstantWaitingScreenState extends State<InstantWaitingScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => TelemedTheme(
-    child: Builder(builder: _buildTelemedContent),
-  );
+  Widget build(BuildContext context) =>
+      TelemedTheme(child: Builder(builder: _buildTelemedContent));
 
   Widget _buildTelemedContent(BuildContext context) {
     final s = Theme.of(context).colorScheme;
-    final seconds = (deadline?.difference(DateTime.now()).inSeconds ?? 0).clamp(0, 600);
-    final time = _numLabel('${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}', widget.language == AppLanguage.english);
+    final seconds = math.max(
+      0,
+      ((deadline?.difference(DateTime.now().add(serverOffset)).inMilliseconds ??
+                  0) /
+              1000)
+          .ceil(),
+    );
+    final time = _numLabel(
+      '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}',
+      widget.language == AppLanguage.english,
+    );
     final accepted = status == 'IN_PROGRESS';
-    final ended = ['REFUNDED', 'REFUND_PENDING', 'EXPIRED', 'DOCTOR_DECLINED', 'CANCELLED', 'PAYMENT_FAILED'].contains(status);
-    final labels = [t('পেমেন্ট সম্পন্ন', 'Payment complete'), t('অনুরোধ পাঠানো হয়েছে', 'Request sent'),
-      t('ডাক্তারের সাড়া', 'Doctor response'), t('চ্যাট শুরু', 'Chat starts')];
-    void openAppointments() => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) =>
-      TelemedAppointmentsPage(request: widget.api.telemedRequest, download: widget.api.telemedDownload,
-        english: widget.language == AppLanguage.english)));
-    return Scaffold(appBar: AppBar(centerTitle: false, title: Text(t('ডাক্তারের সাড়ার অপেক্ষা', 'Waiting for the doctor'))),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (!ended && !accepted) ...[
-          Center(child: SizedBox(width: 166, height: 166, child: Stack(alignment: Alignment.center, children: [
-            SizedBox.expand(child: CircularProgressIndicator(value: seconds / 600, strokeWidth: 8,
-              backgroundColor: s.primaryContainer, color: s.primary)),
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(time, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
-              Text(t('মিনিট বাকি', 'Minutes left'), style: Theme.of(context).textTheme.bodySmall),
-            ]),
-          ]))),
+    final ended = [
+      'REFUNDED',
+      'REFUND_PENDING',
+      'EXPIRED',
+      'DOCTOR_DECLINED',
+      'CANCELLED',
+      'PAYMENT_FAILED',
+    ].contains(status);
+    final labels = [
+      t('পেমেন্ট সম্পন্ন', 'Payment complete'),
+      t('অনুরোধ পাঠানো হয়েছে', 'Request sent'),
+      t('ডাক্তারের সাড়া', 'Doctor response'),
+      t('চ্যাট শুরু', 'Chat starts'),
+    ];
+    void openAppointments() => Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => TelemedAppointmentsPage(
+          request: widget.api.telemedRequest,
+          download: widget.api.telemedDownload,
+          english: widget.language == AppLanguage.english,
+        ),
+      ),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: false,
+        title: Text(t('ডাক্তারের সাড়ার অপেক্ষা', 'Waiting for the doctor')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (!loaded && !failed) const LinearProgressIndicator(),
+          if (loaded && !ended && !accepted) ...[
+            Center(
+              child: SizedBox(
+                width: 166,
+                height: 166,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: (seconds / math.max(1, responseWindowSeconds))
+                            .clamp(0.0, 1.0),
+                        strokeWidth: 8,
+                        backgroundColor: s.primaryContainer,
+                        color: s.primary,
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          time,
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          t('মিনিট বাকি', 'Minutes left'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: Text(
+                widget.doctorName == null
+                    ? t(
+                        'ডাক্তারের কাছে অনুরোধ পাঠানো হয়েছে',
+                        'Request sent to the doctor',
+                      )
+                    : t(
+                        '${widget.doctorName}কে অনুরোধ পাঠানো হয়েছে',
+                        'Request sent to ${widget.doctorName}',
+                      ),
+              ),
+            ),
+          ] else if (loaded)
+            Text(
+              accepted
+                  ? t('ডাক্তার গ্রহণ করেছেন', 'Doctor accepted')
+                  : status == 'REFUNDED'
+                  ? t(
+                      'টাকা ওয়ালেটে ফেরত দেওয়া হয়েছে',
+                      'Refunded to your wallet',
+                    )
+                  : status == 'REFUND_PENDING' ||
+                        status == 'EXPIRED' ||
+                        status == 'DOCTOR_DECLINED'
+                  ? t(
+                      'টাকা ফেরত দেওয়ার প্রক্রিয়া চলছে',
+                      'Refund is being processed',
+                    )
+                  : status == 'PAYMENT_FAILED'
+                  ? t('পেমেন্ট ব্যর্থ হয়েছে', 'Payment failed')
+                  : t('অনুরোধের অবস্থা: $status', 'Request status: $status'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           const SizedBox(height: 16),
-          Center(child: Text(widget.doctorName == null ? t('ডাক্তারের কাছে অনুরোধ পাঠানো হয়েছে', 'Request sent to the doctor')
-            : t('${widget.doctorName}কে অনুরোধ পাঠানো হয়েছে', 'Request sent to ${widget.doctorName}'))),
-        ] else Text(accepted ? t('ডাক্তার গ্রহণ করেছেন', 'Doctor accepted') :
-          status == 'REFUNDED' ? t('টাকা ওয়ালেটে ফেরত দেওয়া হয়েছে', 'Refunded to your wallet') :
-          t('অনুরোধের অবস্থা: $status', 'Request status: $status'), style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 16),
-        Card(margin: EdgeInsets.zero, child: Column(children: [
-          for (var i = 0; i < labels.length; i++) ListTile(
-            leading: CircleAvatar(backgroundColor: i < 2 || accepted ? s.primaryContainer : s.surfaceContainerHighest,
-              child: Icon(i < 2 || accepted ? Icons.check : Icons.schedule, color: s.primary, size: 20)),
-            title: Text(labels[i], style: Theme.of(context).textTheme.titleSmall),
-            dense: true,
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < labels.length; i++)
+                  ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: i < 2 || accepted
+                          ? s.primaryContainer
+                          : s.surfaceContainerHighest,
+                      child: Icon(
+                        i < 2 || accepted ? Icons.check : Icons.schedule,
+                        color: s.primary,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      labels[i],
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    dense: true,
+                  ),
+              ],
+            ),
           ),
-        ])),
-        const SizedBox(height: 16),
-        if (!ended && !accepted) Container(padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: s.secondaryContainer, borderRadius: BorderRadius.circular(14)),
-          child: Text(t('সাড়া এলে অ্যাপ থেকে চ্যাট শুরু করতে পারবেন।', 'You can start chatting when the doctor accepts.'),
-            style: TextStyle(color: s.onSecondaryContainer))),
-        if (failed) TextButton(onPressed: load, child: Text(t('আবার চেষ্টা করুন', 'Retry'))),
-      ]),
-      bottomNavigationBar: SafeArea(minimum: const EdgeInsets.all(16), child: OutlinedButton(
-        onPressed: openAppointments, child: Text(t('অ্যাপয়েন্টমেন্ট দেখুন', 'View appointments')))));
+          const SizedBox(height: 16),
+          if (!ended && !accepted)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: s.secondaryContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                t(
+                  'সাড়া এলে অ্যাপ থেকে চ্যাট শুরু করতে পারবেন।',
+                  'You can start chatting when the doctor accepts.',
+                ),
+                style: TextStyle(color: s.onSecondaryContainer),
+              ),
+            ),
+          if (failed)
+            TextButton(
+              onPressed: load,
+              child: Text(t('আবার চেষ্টা করুন', 'Retry')),
+            ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.all(16),
+        child: OutlinedButton(
+          onPressed: openAppointments,
+          child: Text(t('অ্যাপয়েন্টমেন্ট দেখুন', 'View appointments')),
+        ),
+      ),
+    );
+  }
+}
+
+class DoctorServiceAnimalPickerScreen extends StatefulWidget {
+  const DoctorServiceAnimalPickerScreen({
+    super.key,
+    required this.api,
+    required this.language,
+    required this.doctorId,
+    this.doctorName,
+    this.instantAvailable = false,
+  });
+  final AuthApi api;
+  final AppLanguage language;
+  final String doctorId;
+  final String? doctorName;
+
+  /// Whether the doctor takes instant calls right now.
+  final bool instantAvailable;
+  @override
+  State<DoctorServiceAnimalPickerScreen> createState() =>
+      _DoctorServiceAnimalPickerScreenState();
+}
+
+class _DoctorServiceAnimalPickerScreenState
+    extends State<DoctorServiceAnimalPickerScreen> {
+  List<Map<String, dynamic>> rows = const [];
+  bool loading = true;
+  String? error;
+  String t(String bn, String en) => _authCopy(widget.language, bn, en);
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    if (mounted) {
+      setState(() {
+        loading = true;
+        error = null;
+      });
+    }
+    try {
+      final raw = await widget.api.publicAnimalServices(widget.doctorId);
+      final parsed =
+          (raw['offerings'] is List ? raw['offerings'] : raw['animals'])
+              as List? ??
+          const [];
+      final next = parsed.whereType<Map>().map(Map<String, dynamic>.from).where(
+        (row) {
+          final price = num.tryParse(row['priceBdt']?.toString() ?? '');
+          return row['offeringId'] is String &&
+              row['species'] is String &&
+              price != null &&
+              price > 0;
+        },
+      ).toList();
+      if (mounted) {
+        setState(() {
+          rows = next;
+          loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          error = t('লোড করা যায়নি।', 'Could not load services.');
+          loading = false;
+        });
+      }
+    }
+  }
+
+  void book(Map<String, dynamic> row, {bool callNow = false}) {
+    final species = row['species']?.toString() ?? '';
+    final instant =
+        callNow ||
+        row['mode'] == 'EMERGENCY_CALL' ||
+        !acceptsBooking(row, 'SCHEDULED');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DoctorBookingScreen(
+          api: widget.api,
+          language: widget.language,
+          doctorId: widget.doctorId,
+          doctorName: widget.doctorName,
+          instant: instant,
+          service: {...row, 'id': row['offeringId']},
+          fee: instant ? instantFee(row) : row['priceBdt']?.toString(),
+          initialSpecies: species,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(t('প্রাণী বাছুন', 'Choose animal'))),
+    body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : error != null
+        ? Center(
+            child: TextButton(
+              onPressed: load,
+              child: Text(t('আবার চেষ্টা করুন', 'Retry')),
+            ),
+          )
+        : rows.isEmpty
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    t(
+                      'এই ডাক্তার এখনো কোনো প্রাণীর অনলাইন সেবা চালু করেননি',
+                      'This doctor has no animal-specific online service yet.',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(t('অন্য ডাক্তার দেখুন', 'See other doctors')),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        Navigator.popUntil(context, (route) => route.isFirst),
+                    child: Text(
+                      t('জরুরি ডাক্তার খুঁজুন', 'Find an emergency doctor'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (_, index) {
+              final row = rows[index];
+              final english = widget.language == AppLanguage.english;
+              final both =
+                  widget.instantAvailable &&
+                  row['mode'] == 'ONLINE_CONSULTATION' &&
+                  acceptsBooking(row, 'SCHEDULED') &&
+                  acceptsBooking(row, 'INSTANT');
+              return Card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      title: Text(
+                        row[widget.language == AppLanguage.english
+                                    ? 'speciesLabelEn'
+                                    : 'speciesLabel']
+                                ?.toString() ??
+                            row['species']!.toString(),
+                      ),
+                      subtitle: Text(
+                        row['mode'] == 'EMERGENCY_CALL'
+                            ? t('জরুরি কল', 'Emergency call')
+                            : t('অনলাইন পরামর্শ', 'Online consultation'),
+                      ),
+                      trailing: Text(
+                        '৳${bookingMoney(acceptsBooking(row, 'SCHEDULED') ? row['priceBdt'] : instantFee(row), english)}',
+                      ),
+                      onTap: () => book(row),
+                    ),
+                    if (both)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => book(row),
+                              icon: const Icon(Icons.schedule, size: 18),
+                              label: Text(
+                                '${t('শিডিউল নিন', 'Schedule')} ৳${bookingMoney(row['priceBdt'], english)}',
+                              ),
+                            ),
+                            FilledButton.icon(
+                              onPressed: () => book(row, callNow: true),
+                              icon: const Icon(Icons.bolt, size: 18),
+                              label: Text(
+                                '${t('এখনই কল', 'Call now')} ৳${bookingMoney(instantFee(row), english)}',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+  );
+}
+
+class DoctorServiceListScreen extends StatefulWidget {
+  const DoctorServiceListScreen({
+    super.key,
+    required this.api,
+    required this.language,
+    required this.doctorId,
+    required this.animal,
+    this.doctorName,
+  });
+  final AuthApi api;
+  final AppLanguage language;
+  final String doctorId;
+  final BookingAnimal animal;
+  final String? doctorName;
+  @override
+  State<DoctorServiceListScreen> createState() =>
+      _DoctorServiceListScreenState();
+}
+
+class _DoctorServiceListScreenState extends State<DoctorServiceListScreen> {
+  Map<String, dynamic>? profile;
+  String? error;
+  String t(String bn, String en) => _authCopy(widget.language, bn, en);
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final p = await widget.api.publicDoctorProfile(
+        widget.doctorId,
+        species: widget.animal.bookingSpecies,
+      );
+      if (mounted) setState(() => profile = p);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => error = t('লোড করা যায়নি।', 'Could not load services.'),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = (profile?['services'] as List? ?? [])
+        .whereType<Map>()
+        .map(Map<String, dynamic>.from)
+        .where(
+          (s) =>
+              s['mode'] == 'ONLINE_CONSULTATION' ||
+              s['mode'] == 'HOME_VISIT' ||
+              s['mode'] == 'CLINIC_VISIT',
+        )
+        .toList();
+    return Scaffold(
+      appBar: AppBar(title: Text(t('সেবা বাছুন', 'Choose service'))),
+      body: profile == null
+          ? (error != null
+                ? Center(
+                    child: TextButton(
+                      onPressed: load,
+                      child: Text(t('আবার চেষ্টা করুন', 'Retry')),
+                    ),
+                  )
+                : const Center(child: CircularProgressIndicator()))
+          : services.isEmpty
+          ? Center(
+              child: Text(
+                t('এই প্রাণীর জন্য এই সেবা নেই', 'No service for this animal'),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  widget.animal.speciesLabel(widget.language),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                for (final s in services)
+                  Card(
+                    child: ListTile(
+                      title: Text(
+                        s['title']?.toString() ?? t('পরামর্শ', 'Consultation'),
+                      ),
+                      subtitle: Text(
+                        careModeName(
+                          '${s['mode']}',
+                          widget.language == AppLanguage.english,
+                        ),
+                      ),
+                      trailing: Text(
+                        '৳${bookingMoney(s['priceBdt'], widget.language == AppLanguage.english)}',
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => s['mode'] != 'ONLINE_CONSULTATION'
+                              ? _onSiteBooking(
+                                  api: widget.api,
+                                  language: widget.language,
+                                  doctorId: widget.doctorId,
+                                  profile: profile!,
+                                  service: s,
+                                )
+                              : DoctorBookingScreen(
+                                  api: widget.api,
+                                  language: widget.language,
+                                  doctorId: widget.doctorId,
+                                  doctorName: widget.doctorName,
+                                  instant: false,
+                                  service: s,
+                                  fee: s['priceBdt']?.toString(),
+                                  initialAnimal: {
+                                    'id': '',
+                                    'species': {
+                                      'code': widget.animal.speciesCode,
+                                      'labelBn': widget.animal.speciesLabelBn,
+                                      'labelEn': widget.animal.speciesLabelEn,
+                                    },
+                                  },
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    );
   }
 }

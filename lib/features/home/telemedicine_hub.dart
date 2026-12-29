@@ -7,10 +7,11 @@ class TelemedicineHub extends StatelessWidget {
     required this.onDoctors,
     required this.onAppointments,
     required this.onMessages,
+    required this.onScan,
   });
 
   final AppLanguage language;
-  final VoidCallback onDoctors, onAppointments, onMessages;
+  final VoidCallback onDoctors, onAppointments, onMessages, onScan;
 
   String t(String bn, String en) => _authCopy(language, bn, en);
 
@@ -45,6 +46,15 @@ class TelemedicineHub extends StatelessWidget {
           'Open previous and active conversations.',
         ),
         onMessages,
+      ),
+      (
+        Icons.qr_code_scanner,
+        t('প্রেস্ক্রিপশন যাচাই', 'Verify prescription'),
+        t(
+          'কাগজের প্রেস্ক্রিপশনের কিউআর কোড স্ক্যান করুন বা নম্বর লিখুন।',
+          'Scan a printed prescription or type its number.',
+        ),
+        onScan,
       ),
     ];
     return Scaffold(

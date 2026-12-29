@@ -5,6 +5,9 @@
 library;
 
 export 'onboarding/onboarding_flags.dart' show DynamicOnboardingFlags;
-export 'onboarding/onboarding_gate.dart' show OnboardingGate;
-export 'onboarding/onboarding_screen.dart' show DynamicOnboardingPage, isOfflineError;
-export 'onboarding/onboarding_workflow.dart' show OnboardingStepDef, customerWorkflowKey;
+export 'onboarding/onboarding_gate.dart'
+    show OnboardingGate, OnboardingSnooze, onboardingRouteObserver;
+export 'onboarding/onboarding_screen.dart'
+    show DynamicOnboardingPage, isOfflineError;
+export 'onboarding/onboarding_workflow.dart'
+    show OnboardingStepDef, customerWorkflowKey;

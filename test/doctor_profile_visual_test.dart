@@ -163,9 +163,9 @@ void main() {
               await tester.tap(reviewsButton);
               expect(reviews, isTrue);
             }
-            final serviceTitle = find.text(
-              english ? 'Online consultation' : 'অনলাইন পরামর্শ',
-            );
+            final serviceTitle = find
+                .text(english ? 'Online consultation' : 'অনলাইন পরামর্শ')
+                .last;
             await tester.scrollUntilVisible(
               serviceTitle,
               300,

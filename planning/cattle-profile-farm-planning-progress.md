@@ -105,7 +105,7 @@ Paths below are relative to E:/PraniDoctor. Existing files may contain unrelated
 - app-user/planning/cattle-profile-farm-planning-plan.md
 - app-user/planning/cattle-profile-farm-planning-progress.md
 - reports/farm-planning-visual/ contains 304 Flutter widget golden screenshots, including care setup and entry forms.
-- .backup-2026-12-20/farm-planning/ contains original copies of heavily modified files.
+- archive/.backup-2026-12-20/farm-planning/ contains original copies of heavily modified files.
 
 ## Verification
 

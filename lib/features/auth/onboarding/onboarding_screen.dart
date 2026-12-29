@@ -39,10 +39,15 @@ class DynamicOnboardingPage extends StatefulWidget {
     required this.api,
     required this.bengali,
     required this.onFinished,
+    this.onLater,
   });
 
   final AuthApi api;
   final bool bengali;
+
+  /// Called when the person taps "later" on a question (not when loading
+  /// failed), so the caller can remember not to ask again straight away.
+  final VoidCallback? onLater;
 
   /// Called after the workflow is completed or the person chooses "later".
   /// Saved answers are kept either way.
@@ -93,14 +98,14 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
 
   void _readAnswers(Object? progress) {
     answers.clear();
-    final list =
-        progress is Map && progress['answers'] is List
-            ? progress['answers'] as List
-            : const [];
+    final list = progress is Map && progress['answers'] is List
+        ? progress['answers'] as List
+        : const [];
     for (final item in list.whereType<Map>()) {
       final value = item['value'];
-      answers[item['stepId'] as String] =
-          value is List ? List<String>.from(value.whereType<String>()) : value;
+      answers[item['stepId'] as String] = value is List
+          ? List<String>.from(value.whereType<String>())
+          : value;
     }
   }
 
@@ -121,13 +126,12 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
         await widget.api.onboarding('GET', '/$customerWorkflowKey'),
       );
       final definition = data['definition'];
-      final defs = (definition is Map ? definition['steps'] as List? : null) ??
-          const [];
-      steps =
-          defs
-              .whereType<Map>()
-              .map((s) => OnboardingStepDef.fromJson(Map<String, dynamic>.from(s)))
-              .toList();
+      final defs =
+          (definition is Map ? definition['steps'] as List? : null) ?? const [];
+      steps = defs
+          .whereType<Map>()
+          .map((s) => OnboardingStepDef.fromJson(Map<String, dynamic>.from(s)))
+          .toList();
       _readAnswers(data['progress']);
       // Resume at the first required step that has no answer yet.
       final shown = visible;
@@ -157,7 +161,9 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
     setState(() {
       saveError = null;
       if (step.type == 'multi_choice') {
-        final current = List<String>.from((answers[step.id] as List?) ?? const []);
+        final current = List<String>.from(
+          (answers[step.id] as List?) ?? const [],
+        );
         if (current.contains(option)) {
           current.remove(option);
         } else {
@@ -192,6 +198,11 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
 
   void _later() => widget.onFinished(null, completed: false);
 
+  void _laterFromQuestion() {
+    widget.onLater?.call();
+    _later();
+  }
+
   Future<void> _continue() async {
     final shown = visible;
     if (index >= shown.length) return;
@@ -222,12 +233,22 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
       final after = visible;
       _slowSaveTimer?.cancel();
       if (index + 1 < after.length) {
-        if (mounted) setState(() { index += 1; saving = false; });
+        if (mounted) {
+          setState(() {
+            index += 1;
+            saving = false;
+          });
+        }
         return;
       }
       await widget.api.onboarding('POST', '/$customerWorkflowKey/complete');
       _slowSaveTimer?.cancel();
-      if (mounted) setState(() { saving = false; completed = true; });
+      if (mounted) {
+        setState(() {
+          saving = false;
+          completed = true;
+        });
+      }
     } catch (_) {
       _slowSaveTimer?.cancel();
       if (mounted) {
@@ -255,7 +276,14 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
     final step = shown[safeIndex];
     final isLast = safeIndex == shown.length - 1;
     final canContinue = !step.required || _hasAnswer(step);
-    return _buildQuestion(context, step, safeIndex, shown.length, isLast, canContinue);
+    return _buildQuestion(
+      context,
+      step,
+      safeIndex,
+      shown.length,
+      isLast,
+      canContinue,
+    );
   }
 
   void _finishDone() {
@@ -289,11 +317,27 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
   Widget _buildLoadError(BuildContext context) {
     final offline = offlineLoad;
     final title = offline
-        ? obStr(OnboardingStrings.offlineTitleBn, OnboardingStrings.offlineTitleEn, bn)
-        : obStr(OnboardingStrings.loadErrorTitleBn, OnboardingStrings.loadErrorTitleEn, bn);
+        ? obStr(
+            OnboardingStrings.offlineTitleBn,
+            OnboardingStrings.offlineTitleEn,
+            bn,
+          )
+        : obStr(
+            OnboardingStrings.loadErrorTitleBn,
+            OnboardingStrings.loadErrorTitleEn,
+            bn,
+          );
     final message = offline
-        ? obStr(OnboardingStrings.offlineMessageBn, OnboardingStrings.offlineMessageEn, bn)
-        : obStr(OnboardingStrings.loadErrorMessageBn, OnboardingStrings.loadErrorMessageEn, bn);
+        ? obStr(
+            OnboardingStrings.offlineMessageBn,
+            OnboardingStrings.offlineMessageEn,
+            bn,
+          )
+        : obStr(
+            OnboardingStrings.loadErrorMessageBn,
+            OnboardingStrings.loadErrorMessageEn,
+            bn,
+          );
     return _OnboardingShell(
       bengali: bn,
       title: obStr(OnboardingStrings.titleBn, OnboardingStrings.titleEn, bn),
@@ -303,10 +347,16 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
           Semantics(
             liveRegion: true,
             child: _InlineError(
-              icon: offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
+              icon: offline
+                  ? Icons.wifi_off_rounded
+                  : Icons.error_outline_rounded,
               title: title,
               message: message,
-              retryLabel: obStr(OnboardingStrings.retryBn, OnboardingStrings.retryEn, bn),
+              retryLabel: obStr(
+                OnboardingStrings.retryBn,
+                OnboardingStrings.retryEn,
+                bn,
+              ),
               onRetry: _load,
             ),
           ),
@@ -336,8 +386,16 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
           Semantics(
             liveRegion: true,
             child: _InlineEmpty(
-              title: obStr(OnboardingStrings.emptyTitleBn, OnboardingStrings.emptyTitleEn, bn),
-              message: obStr(OnboardingStrings.emptyBodyBn, OnboardingStrings.emptyBodyEn, bn),
+              title: obStr(
+                OnboardingStrings.emptyTitleBn,
+                OnboardingStrings.emptyTitleEn,
+                bn,
+              ),
+              message: obStr(
+                OnboardingStrings.emptyBodyBn,
+                OnboardingStrings.emptyBodyEn,
+                bn,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -368,13 +426,21 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
     final help = onboardingLabel(step.help, bn);
     final selected = answers[step.id];
     final stepLabel = obStr(
-      OnboardingStrings.stepOfBn.replaceAll('@current', '${safeIndex + 1}').replaceAll('@total', '$total'),
-      OnboardingStrings.stepOfEn.replaceAll('@current', '${safeIndex + 1}').replaceAll('@total', '$total'),
+      OnboardingStrings.stepOfBn
+          .replaceAll('@current', '${safeIndex + 1}')
+          .replaceAll('@total', '$total'),
+      OnboardingStrings.stepOfEn
+          .replaceAll('@current', '${safeIndex + 1}')
+          .replaceAll('@total', '$total'),
       bn,
     );
     final progressSemantics = obStr(
-      OnboardingStrings.progressSemanticsBn.replaceAll('@current', '${safeIndex + 1}').replaceAll('@total', '$total'),
-      OnboardingStrings.progressSemanticsEn.replaceAll('@current', '${safeIndex + 1}').replaceAll('@total', '$total'),
+      OnboardingStrings.progressSemanticsBn
+          .replaceAll('@current', '${safeIndex + 1}')
+          .replaceAll('@total', '$total'),
+      OnboardingStrings.progressSemanticsEn
+          .replaceAll('@current', '${safeIndex + 1}')
+          .replaceAll('@total', '$total'),
       bn,
     );
 
@@ -387,7 +453,7 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
       onBack: safeIndex > 0 ? _back : null,
       headerAction: _HeaderAction(
         label: obStr(OnboardingStrings.laterBn, OnboardingStrings.laterEn, bn),
-        onPressed: saving ? null : _later,
+        onPressed: saving ? null : _laterFromQuestion,
       ),
       footer: _QuestionFooter(
         bengali: bn,
@@ -408,17 +474,19 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
               header: true,
               child: Text(
                 onboardingLabel(step.label, bn),
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
           ),
           if (help.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(help, style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            )),
+            Text(
+              help,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
           if (step.type == 'multi_choice') ...[
             const SizedBox(height: 8),
@@ -441,10 +509,9 @@ class _DynamicOnboardingPageState extends State<DynamicOnboardingPage> {
                 label: onboardingLabel(step.optionLabels[option], bn).isEmpty
                     ? option
                     : onboardingLabel(step.optionLabels[option], bn),
-                selected:
-                    step.type == 'multi_choice'
-                        ? ((selected as List?)?.contains(option) ?? false)
-                        : selected == option,
+                selected: step.type == 'multi_choice'
+                    ? ((selected as List?)?.contains(option) ?? false)
+                    : selected == option,
                 enabled: !saving,
                 onTap: () => _choose(step, option),
               ),
@@ -584,18 +651,16 @@ class _AdaptiveHeader extends StatelessWidget {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       if (subtitle != null)
                         Text(
                           subtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                     ],
                   ),
@@ -688,10 +753,18 @@ class _QuestionFooter extends StatelessWidget {
                   liveRegion: true,
                   child: Row(
                     children: [
-                      Icon(Icons.check_circle_rounded, size: 16, color: scheme.primary),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 16,
+                        color: scheme.primary,
+                      ),
                       const SizedBox(width: 6),
                       Text(
-                        obStr(OnboardingStrings.savedBn, OnboardingStrings.savedEn, bengali),
+                        obStr(
+                          OnboardingStrings.savedBn,
+                          OnboardingStrings.savedEn,
+                          bengali,
+                        ),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: scheme.primary,
                           fontWeight: FontWeight.w600,
@@ -782,7 +855,9 @@ class _AdaptiveChoiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final background = selected ? scheme.primaryContainer : scheme.surfaceContainerLow;
+    final background = selected
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerLow;
     final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
     final borderColor = selected ? scheme.primary : scheme.outlineVariant;
     return Semantics(
@@ -804,7 +879,10 @@ class _AdaptiveChoiceCard extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -820,7 +898,9 @@ class _AdaptiveChoiceCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Icon(
-                      selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                      selected
+                          ? Icons.check_circle_rounded
+                          : Icons.circle_outlined,
                       size: 24,
                       color: selected ? scheme.primary : scheme.outline,
                     ),
@@ -878,16 +958,13 @@ class _InlineError extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: scheme.onErrorContainer,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: scheme.onErrorContainer),
           ),
           const SizedBox(height: 14),
           FilledButton(
             onPressed: onRetry,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 44),
-            ),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 44)),
             child: Text(retryLabel),
           ),
         ],
@@ -914,7 +991,11 @@ class _SaveErrorNotice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.error_outline_rounded, size: 20, color: scheme.onErrorContainer),
+          Icon(
+            Icons.error_outline_rounded,
+            size: 20,
+            color: scheme.onErrorContainer,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -929,9 +1010,8 @@ class _SaveErrorNotice extends StatelessWidget {
                 ),
                 Text(
                   message,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onErrorContainer,
-                  ),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: scheme.onErrorContainer),
                 ),
               ],
             ),
@@ -965,17 +1045,15 @@ class _InlineEmpty extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -1008,32 +1086,44 @@ class _CompletionScreen extends StatelessWidget {
                   color: scheme.primaryContainer,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.check_rounded, size: 40, color: scheme.onPrimaryContainer),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 40,
+                  color: scheme.onPrimaryContainer,
+                ),
               ),
               const SizedBox(height: 20),
               Text(
-                obStr(OnboardingStrings.doneTitleBn, OnboardingStrings.doneTitleEn, bengali),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
+                obStr(
+                  OnboardingStrings.doneTitleBn,
+                  OnboardingStrings.doneTitleEn,
+                  bengali,
                 ),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
               Text(
-                obStr(OnboardingStrings.doneBodyBn, OnboardingStrings.doneBodyEn, bengali),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                obStr(
+                  OnboardingStrings.doneBodyBn,
+                  OnboardingStrings.doneBodyEn,
+                  bengali,
                 ),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 32),
               FilledButton(
                 onPressed: onDone,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 52),
-                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 52)),
                 child: Text(
-                  obStr(OnboardingStrings.doneActionBn, OnboardingStrings.doneActionEn, bengali),
+                  obStr(
+                    OnboardingStrings.doneActionBn,
+                    OnboardingStrings.doneActionEn,
+                    bengali,
+                  ),
                 ),
               ),
               const Spacer(flex: 2),

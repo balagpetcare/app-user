@@ -128,7 +128,9 @@ void main() {
               image.dispose();
             });
           }
-          final home = find.text(english ? 'Home visit' : 'হোম ভিজিট');
+          final home = find
+              .text(english ? 'Home visit' : 'হোম ভিজিট')
+              .last;
           await tester.ensureVisible(home);
           await tester.pumpAndSettle();
           await tester.tap(home);

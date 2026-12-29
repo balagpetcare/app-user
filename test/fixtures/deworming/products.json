@@ -1,0 +1,56 @@
+{
+  "source": "backend-contract-test",
+  "ok": true,
+  "data": {
+    "weightKg": null,
+    "brands": [
+      {
+        "id": "product-test-1",
+        "brandNameEn": "Test Brand",
+        "brandNameBn": "পরীক্ষা ব্র্যান্ড",
+        "companyNameBn": null,
+        "dosageForm": null,
+        "strengthText": null,
+        "routeBn": null,
+        "labelDoseText": null,
+        "reproNoteBn": null,
+        "dose": {
+          "ok": false,
+          "reason": "NO_SPEC",
+          "messageBn": "যাচাইকৃত মাত্রার তথ্য নেই।"
+        },
+        "meatDays": null,
+        "milkHours": null,
+        "eggDays": null,
+        "priceBdt": 125,
+        "priceAsOfKey": "2026-12-01",
+        "packLabel": null,
+        "imageUrl": null
+      },
+      {
+        "id": "product-test-2",
+        "brandNameEn": "Test Brand",
+        "brandNameBn": "পরীক্ষা ব্র্যান্ড",
+        "companyNameBn": null,
+        "dosageForm": null,
+        "strengthText": null,
+        "routeBn": null,
+        "labelDoseText": null,
+        "reproNoteBn": null,
+        "dose": {
+          "ok": false,
+          "reason": "NO_SPEC",
+          "messageBn": "যাচাইকৃত মাত্রার তথ্য নেই।"
+        },
+        "meatDays": null,
+        "milkHours": null,
+        "eggDays": null,
+        "priceBdt": null,
+        "priceAsOfKey": null,
+        "packLabel": null,
+        "imageUrl": null
+      }
+    ],
+    "reason": null
+  }
+}

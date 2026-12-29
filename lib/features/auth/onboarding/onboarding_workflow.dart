@@ -36,11 +36,12 @@ class OnboardingStepDef {
       required = json['required'] == true,
       label = json['label'],
       help = json['help'],
-      options = (json['options'] as List? ?? const []).whereType<String>().toList(),
-      optionLabels =
-          json['optionLabels'] is Map
-              ? Map<String, dynamic>.from(json['optionLabels'] as Map)
-              : const {},
+      options = (json['options'] as List? ?? const [])
+          .whereType<String>()
+          .toList(),
+      optionLabels = json['optionLabels'] is Map
+          ? Map<String, dynamic>.from(json['optionLabels'] as Map)
+          : const {},
       condition = json['condition'] is Map
           ? Map<String, dynamic>.from(json['condition'] as Map)
           : null;

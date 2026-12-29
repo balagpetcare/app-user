@@ -1,0 +1,15 @@
+{
+  "source": "backend-contract-test",
+  "ok": true,
+  "data": {
+    "taskId": "DEWORM:item-test-1",
+    "completed": true
+  },
+  "request": {
+    "taskId": "DEWORM:item-test-1",
+    "proofUploadId": "upload-test-1",
+    "productId": "product-test-1",
+    "typedName": null,
+    "weightKg": null
+  }
+}

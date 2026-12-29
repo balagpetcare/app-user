@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S06 Filters</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 980px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S05-product-list.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">পণ্য ছাঁকুন</h1><span style="width: 48px"></span></header><section style="padding: 18px 16px; background: #ffffff; border-bottom: 1px solid #DDE6E1"><h2 style="margin: 0 0 10px; font-size: 16px; font-weight: 700">কোন প্রাণী</h2><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{a}}" as="f" hint-placeholder-count="5"><button onClick="{{f.t}}" aria-pressed="{{f.on}}" style="min-height: 46px; padding: 0 14px; border-radius: 12px; border: 2px solid {{f.bd}}; background: {{f.bg}}; color: #16231D; font: inherit; font-weight: 500">{{f.n}}</button></sc-for></div></section><section style="padding: 18px 16px; background: #ffffff; border-bottom: 1px solid #DDE6E1"><h2 style="margin: 0 0 10px; font-size: 16px; font-weight: 700">দাম</h2><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{p}}" as="f" hint-placeholder-count="5"><button onClick="{{f.t}}" aria-pressed="{{f.on}}" style="min-height: 46px; padding: 0 14px; border-radius: 12px; border: 2px solid {{f.bd}}; background: {{f.bg}}; color: #16231D; font: inherit; font-weight: 500">{{f.n}}</button></sc-for></div></section><section style="padding: 18px 16px; background: #ffffff; border-bottom: 1px solid #DDE6E1"><h2 style="margin: 0 0 10px; font-size: 16px; font-weight: 700">ব্র্যান্ড</h2><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{b}}" as="f" hint-placeholder-count="5"><button onClick="{{f.t}}" aria-pressed="{{f.on}}" style="min-height: 46px; padding: 0 14px; border-radius: 12px; border: 2px solid {{f.bd}}; background: {{f.bg}}; color: #16231D; font: inherit; font-weight: 500">{{f.n}}</button></sc-for></div></section><section style="padding: 18px 16px; background: #ffffff; border-bottom: 1px solid #DDE6E1"><h2 style="margin: 0 0 10px; font-size: 16px; font-weight: 700">আরও</h2><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{m}}" as="f" hint-placeholder-count="5"><button onClick="{{f.t}}" aria-pressed="{{f.on}}" style="min-height: 46px; padding: 0 14px; border-radius: 12px; border: 2px solid {{f.bd}}; background: {{f.bg}}; color: #16231D; font: inherit; font-weight: 500">{{f.n}}</button></sc-for></div></section><div style="margin-top: auto; background: #ffffff; border-top: 1px solid #DDE6E1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; gap: 12px"><button onClick="{{clear}}" style="height: 52px; border-radius: 14px; border: 2px solid #087F5B; box-sizing: border-box; background: #ffffff; color: #087F5B; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; font-family: inherit">সব মুছুন</button><a href="S05-product-list.html" style="height: 52px; border-radius: 14px; background: #087F5B; color: #ffffff; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1.5">পণ্য দেখুন</a></div></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { s: { 'গরু': 1, 'মজুদ আছে': 1 } };
+renderVals() { const s = this.state.s; const g = (L) => L.map((n) => ({ n, on: !!s[n], bd: s[n] ? '#087F5B' : '#C5D3CC', bg: s[n] ? '#EAF5F0' : '#ffffff', t: () => this.setState({ s: { ...s, [n]: s[n] ? 0 : 1 } }) }));
+return { a: g(['গরু', 'ছাগল', 'ভেড়া', 'মুরগি', 'হাঁস', 'কবুতর', 'বিড়াল', 'কুকুর', 'পাখি']), p: g(['৳ ২০০-এর নিচে', '৳ ২০০ – ৫০০', '৳ ৫০০ – ১,০০০', '৳ ১,০০০-এর বেশি']), b: g(['[ব্র্যান্ড ১]', '[ব্র্যান্ড ২]', '[ব্র্যান্ড ৩]', 'প্রাণী ডাক্তার']), m: g(['মজুদ আছে', 'অন্য সাইটের চেয়ে কম দাম', 'প্রেসক্রিপশন লাগে না', '৪ তারা বা বেশি']), clear: () => this.setState({ s: {} }) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

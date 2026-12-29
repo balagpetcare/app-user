@@ -38,9 +38,7 @@ ThemeData _userTheme(Brightness brightness) {
     seedColor: _green,
     brightness: brightness,
     primary: dark ? const Color(0xFF6BD6A7) : _green,
-    primaryContainer: dark
-        ? const Color(0xFF164D3C)
-        : const Color(0xFFDDEFE6),
+    primaryContainer: dark ? const Color(0xFF164D3C) : const Color(0xFFDDEFE6),
     onPrimaryContainer: dark ? const Color(0xFFB5E9D1) : _darkGreen,
     secondary: dark ? const Color(0xFFECCB69) : _gold,
     surface: dark ? const Color(0xFF17231F) : Colors.white,
@@ -112,8 +110,14 @@ Map<String, dynamic> _definition() => {
       'id': 'context',
       'type': 'single_choice',
       'required': true,
-      'label': _label('আপনি কী ধরনের ব্যবহারকারী?', 'Which type of user are you?'),
-      'help': _label('পরে যেকোনো সময় বদলাতে পারবেন।', 'You can change this later.'),
+      'label': _label(
+        'আপনি কী ধরনের ব্যবহারকারী?',
+        'Which type of user are you?',
+      ),
+      'help': _label(
+        'পরে যেকোনো সময় বদলাতে পারবেন।',
+        'You can change this later.',
+      ),
       'options': ['PET', 'FARM', 'BOTH'],
       'optionLabels': {
         'PET': _label('পোষা প্রাণীর মালিক', 'Pet owner'),
@@ -125,8 +129,14 @@ Map<String, dynamic> _definition() => {
       'id': 'pet_kinds',
       'type': 'multi_choice',
       'required': true,
-      'condition': {'field': 'context', 'in': ['PET', 'BOTH']},
-      'label': _label('আপনার কোন কোন পোষা প্রাণী আছে?', 'Which pets do you have?'),
+      'condition': {
+        'field': 'context',
+        'in': ['PET', 'BOTH'],
+      },
+      'label': _label(
+        'আপনার কোন কোন পোষা প্রাণী আছে?',
+        'Which pets do you have?',
+      ),
       'options': ['DOG', 'CAT', 'BIRD', 'OTHER'],
       'optionLabels': {
         'DOG': _label('কুকুর', 'Dog'),
@@ -148,7 +158,9 @@ AuthApi _api() => AuthApi(
       };
     }
     if (method == 'PUT') {
-      final match = RegExp(r'^/onboarding/customer_context_v1/answers/([A-Za-z0-9_]+)$').firstMatch(path);
+      final match = RegExp(
+        r'^/onboarding/customer_context_v1/answers/([A-Za-z0-9_]+)$',
+      ).firstMatch(path);
       return {
         'data': {
           'status': 'IN_PROGRESS',
@@ -179,15 +191,21 @@ File _materialFont() {
   }
 }
 
-Future<void> _capture(WidgetTester tester, GlobalKey boundary, String name) async {
+Future<void> _capture(
+  WidgetTester tester,
+  GlobalKey boundary,
+  String name,
+) async {
   if (!_captureEnabled) return;
   await tester.runAsync(() async {
-    final render = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final render =
+        boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final image = await render.toImage(pixelRatio: 1);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     final dir = Directory(_outDir);
     await dir.create(recursive: true);
-    await File('${dir.path}/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
+    await File('${dir.path}/$name.png')
+        .writeAsBytes(bytes!.buffer.asUint8List());
     image.dispose();
   });
 }
@@ -211,53 +229,68 @@ void main() {
   for (final width in _widths) {
     for (final brightness in Brightness.values) {
       for (final bn in [true, false]) {
-        testWidgets('onboarding $width ${brightness.name} ${bn ? 'bn' : 'en'}', (tester) async {
-          final textScale = bn ? 1.3 : 1.0;
-          tester.view.devicePixelRatio = 1;
-          tester.view.physicalSize = Size(width, 800);
-          tester.platformDispatcher.textScaleFactorTestValue = textScale;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        testWidgets(
+          'onboarding $width ${brightness.name} ${bn ? 'bn' : 'en'}',
+          (tester) async {
+            final textScale = bn ? 1.3 : 1.0;
+            tester.view.devicePixelRatio = 1;
+            tester.view.physicalSize = Size(width, 800);
+            tester.platformDispatcher.textScaleFactorTestValue = textScale;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
 
-          final boundary = GlobalKey();
-          await tester.pumpWidget(
-            RepaintBoundary(
-              key: boundary,
-              child: MaterialApp(
-                debugShowCheckedModeBanner: false,
-                theme: _userTheme(brightness),
-                locale: Locale(bn ? 'bn' : 'en'),
-                home: MediaQuery(
-                  data: MediaQueryData(
-                    size: Size(width, 800),
-                    textScaler: TextScaler.linear(textScale),
-                  ),
-                  child: DynamicOnboardingPage(
-                    api: _api(),
-                    bengali: bn,
-                    onFinished: (context, {required completed}) {},
+            final boundary = GlobalKey();
+            await tester.pumpWidget(
+              RepaintBoundary(
+                key: boundary,
+                child: MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  theme: _userTheme(brightness),
+                  locale: Locale(bn ? 'bn' : 'en'),
+                  home: MediaQuery(
+                    data: MediaQueryData(
+                      size: Size(width, 800),
+                      textScaler: TextScaler.linear(textScale),
+                    ),
+                    child: DynamicOnboardingPage(
+                      api: _api(),
+                      bengali: bn,
+                      onFinished: (context, {required completed}) {},
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-          await tester.pumpAndSettle();
+            );
+            await tester.pumpAndSettle();
 
-          // Select "Pet owner" so the single-choice card shows its selected state.
-          await tester.tap(find.text(bn ? 'পোষা প্রাণীর মালিক' : 'Pet owner'));
-          await tester.pump();
-          await _capture(tester, boundary, 'onboarding_${_suffix(width, brightness, bn)}_context_selected');
+            // Select "Pet owner" so the single-choice card shows its selected state.
+            await tester.tap(
+              find.text(bn ? 'পোষা প্রাণীর মালিক' : 'Pet owner'),
+            );
+            await tester.pump();
+            await _capture(
+              tester,
+              boundary,
+              'onboarding_${_suffix(width, brightness, bn)}_context_selected',
+            );
 
-          // Advance to the multi-choice step and toggle one pet.
-          await tester.tap(find.text(bn ? 'চালিয়ে যান' : 'Continue'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text(bn ? 'বিড়াল' : 'Cat'));
-          await tester.pump();
-          await _capture(tester, boundary, 'onboarding_${_suffix(width, brightness, bn)}_pet_multi');
+            // Advance to the multi-choice step and toggle one pet.
+            await tester.tap(find.text(bn ? 'চালিয়ে যান' : 'Continue'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(bn ? 'বিড়াল' : 'Cat'));
+            await tester.pump();
+            await _capture(
+              tester,
+              boundary,
+              'onboarding_${_suffix(width, brightness, bn)}_pet_multi',
+            );
 
-          expect(tester.takeException(), isNull);
-        });
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     }
   }

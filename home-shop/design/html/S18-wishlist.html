@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S18 Wishlist</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 900px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S16-my-shopping.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">পছন্দের তালিকা</h1><a href="S12-cart.html" aria-label="ঝুড়ি, ৩টি পণ্য" style="position: relative; width: 48px; height: 48px; color: #087F5B; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 9h18l-2 11H5zM8 9l3-6M16 9l-3-6"></path></svg><span style="position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; border-radius: 10px; background: #EABF42; color: #2B2100; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center">৩</span></a></header>
+<div style="padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px"><sc-for list="{{list}}" as="p" hint-placeholder-count="4"><article style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column"><div style="background: #E8F2ED; padding-top: 14px; display: flex; justify-content: center; position: relative"><dc-import name="Pack" kind="{{p.kind}}" c="{{p.c}}" d="{{p.d}}" s="100" hint-size="100px,100px"></dc-import><button aria-label="{{p.l}}" onClick="{{p.del}}" style="position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border: 0; background: none; color: #B23A48; padding: 0"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20s-8-5-8-11a4.500 4.500 0 0 1 8-2.500A4.500 4.500 0 0 1 20 9c0 6-8 11-8 11z"></path></svg></button></div><div style="height: 8px; background: #B98B54; border-bottom: 3px solid #94693A"></div><div style="padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1"><b style="font-weight: 600; line-height: 1.4">{{p.name}}</b><b style="font-size: 17px; font-weight: 700">৳ {{p.price}}</b><span style="font-size: 13px; font-weight: 600; color: {{p.nc}}">{{p.note}}</span><a href="S12-cart.html" style="margin-top: auto; height: 46px; border: 2px solid #087F5B; border-radius: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{p.b}}</a></div></article></sc-for></div><div style="margin-top: auto"><dc-import name="Nav" on="shop" hint-size="390px,84px"></dc-import></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { x: {} };
+renderVals() { const A = [{ name: 'দুধের ক্যান, ১০ লিটার', price: '১,৮৫০', note: 'দাম ৳ ১০০ কমেছে', nc: '#087F5B', b: 'ঝুড়িতে নিন', kind: 'can', c: '#2F6FB0', d: '#1F4E8C' }, { name: 'মিনারেল মিক্স', price: '৩১০', note: 'মজুদ আছে', nc: '#52635B', b: 'ঝুড়িতে নিন', kind: 'tub', c: '#C2572B', d: '#8E3B19' }, { name: 'মুরগির খাবারের পাত্র', price: '২৮০', note: 'এখন নেই', nc: '#A3261E', b: 'এলে জানাবেন', kind: 'feeder', c: '#B23A48', d: '#82242F' }];
+return { list: A.filter((p) => !this.state.x[p.name]).map((p) => ({ ...p, l: p.name + ' বাদ দিন', del: () => this.setState({ x: { ...this.state.x, [p.name]: 1 } }) })) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

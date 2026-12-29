@@ -74,6 +74,26 @@ class DashboardFixture {
         ],
         'pagination': {'hasMore': false},
       };
+    } else if (path.startsWith('/discovery/providers/search')) {
+      // The service tab lists top doctors from the public directory; it is read for guests too.
+      return {
+        'success': true,
+        'data': [
+          {
+            'kind': 'DOCTOR',
+            'id': 'doctor-1',
+            'name': 'Test Doctor',
+            'subtitle': 'DVM',
+            'isOnline': true,
+            'rating': {'avg': 4.5, 'count': 3},
+            'fees': {'online': 500},
+          },
+        ],
+        'meta': {'total': 1, 'hasMore': false},
+      };
+    } else if (path == '/api/telemed/instant/species') {
+      // The animal picker on the service tab is public as well.
+      return {'species': <Map<String, dynamic>>[]};
     } else if (path == '/notifications/read-all' && method == 'PATCH') {
       read = true;
       data = {'updatedCount': 1};
@@ -117,11 +137,22 @@ void main() {
       final controller = await makeController(fixture);
       await tester.pumpWidget(PraniDoctorUserApp(controller: controller));
       await tester.pumpAndSettle();
-      expect(fixture.calls, isEmpty);
+      // The shop tab is a public catalogue and reads it for a guest; nothing private is asked for.
+      // The service tab also reads the public animal list and doctor directory.
+      expect(
+        fixture.calls.where(
+          (call) =>
+              !call.startsWith('GET /shop/') &&
+              call != 'GET /api/telemed/instant/species' &&
+              !call.startsWith('GET /discovery/providers/search'),
+        ),
+        isEmpty,
+        reason: 'a guest must not reach any private route',
+      );
       await controller.setUser(testUser);
       await tester.pumpAndSettle();
-      expect(find.text('12'), findsOneWidget);
-      expect(find.text('10'), findsOneWidget);
+      // B10: the farm counts no longer sit on the home; the greeting carries the name instead.
+      expect(find.textContaining('Test Farmer'), findsWidgets);
       await tester.tap(find.text('ইনবক্স').last);
       await tester.pumpAndSettle();
       expect(find.text('Visit update'), findsOneWidget);
@@ -136,28 +167,30 @@ void main() {
     },
   );
 
-  testWidgets(
-    'dashboard errors can be retried and stale responses are discarded',
-    (tester) async {
-      final fixture = DashboardFixture()..fail = true;
-      final controller = await makeController(fixture)
-        ..user = testUser;
-      await tester.pumpWidget(PraniDoctorUserApp(controller: controller));
-      await tester.pumpAndSettle();
-      expect(find.text('আবার চেষ্টা করুন'), findsWidgets);
-      fixture.fail = false;
-      fixture.delay = Completer<void>();
-      await tester.tap(find.text('আবার চেষ্টা করুন').first);
-      await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsWidgets);
-      controller.clearUser();
-      await tester.pump();
-      fixture.delay!.complete();
-      await tester.pumpAndSettle();
-      expect(find.text('12'), findsNothing);
-      expect(find.text('খামারের তথ্য দেখতে লগইন করুন।'), findsOneWidget);
-    },
-  );
+  testWidgets('inbox errors can be retried and stale responses are discarded', (
+    tester,
+  ) async {
+    // The home no longer carries one summary panel, so the retry that survives is the inbox's.
+    final fixture = DashboardFixture()..fail = true;
+    final controller = await makeController(fixture)
+      ..user = testUser;
+    await tester.pumpWidget(PraniDoctorUserApp(controller: controller));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ইনবক্স').last);
+    await tester.pumpAndSettle();
+    expect(find.text('আবার চেষ্টা করুন'), findsWidgets);
+    fixture.fail = false;
+    fixture.delay = Completer<void>();
+    await tester.tap(find.text('আবার চেষ্টা করুন').first);
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    controller.clearUser();
+    await tester.pump();
+    fixture.delay!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Visit update'), findsNothing);
+    expect(find.text('বিজ্ঞপ্তি দেখতে লগইন করুন।'), findsOneWidget);
+  });
 
   testWidgets('service navigation opens the public doctor directory', (
     tester,
@@ -167,13 +200,22 @@ void main() {
     await tester.pumpWidget(PraniDoctorUserApp(controller: controller));
     await tester.tap(find.text('সেবা').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ডাক্তারের পরামর্শ'));
+    // The service tab shows a doctor list section; its button opens the full directory.
+    expect(find.text('ডাক্তারের তালিকা'), findsOneWidget);
+    await tester.ensureVisible(find.text('সব ডাক্তার দেখুন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('সব ডাক্তার দেখুন'));
     await tester.pumpAndSettle();
     expect(find.text('Test Doctor'), findsOneWidget);
-    expect(fixture.calls, contains('GET /providers/doctors?limit=20&offset=0'));
+    expect(
+      fixture.calls,
+      contains(
+        'GET /discovery/providers/search?kinds=DOCTOR&page=1&limit=20&sort=recommended',
+      ),
+    );
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('ডাক্তারের পরামর্শ'), findsOneWidget);
+    expect(find.text('ডাক্তারের তালিকা'), findsOneWidget);
   });
 
   testWidgets('notification preferences save the verified setting', (
@@ -267,7 +309,14 @@ void main() {
             await capture('customer-home');
             await tester.tap(find.text(T.of(language, 'services')).last);
             await capture('services');
-            await tester.tap(find.text(T.of(language, 'vet')));
+            final homeVisit = find.text(
+              language == AppLanguage.bengali
+                  ? 'বাড়িতে ডাক্তার'
+                  : 'Doctor at home',
+            );
+            await tester.ensureVisible(homeVisit);
+            await tester.pumpAndSettle();
+            await tester.tap(homeVisit);
             await capture('doctor-directory');
             await tester.pageBack();
             await tester.pumpAndSettle();

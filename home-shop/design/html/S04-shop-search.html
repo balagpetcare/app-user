@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S04 Shop search</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 980px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<div style="background: #ffffff; border-bottom: 1px solid #DDE6E1; padding: 8px 16px 12px 4px; display: flex; align-items: center; gap: 4px"><a href="S01-shop-home.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><label style="flex: 1; min-width: 0; height: 50px; box-sizing: border-box; border: 2px solid #087F5B; border-radius: 14px; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: #52635B"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="11" cy="11" r="7"></circle><path d="M16 16l5 5"></path></svg><input aria-label="দোকানে খুঁজুন" value="ক্যালসিয়াম" style="flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; color: #16231D; outline: none"></label></div>
+<section style="padding: 16px; background: #ffffff"><h2 style="margin: 0 0 6px; font-size: 14px; font-weight: 600; color: #52635B">কোন বিভাগে?</h2><div style="display: flex; flex-wrap: wrap; gap: 8px"><a href="S05-product-list.html" style="padding: 10px 14px; border-radius: 12px; background: #DDEFE6; color: #064E3B; font-weight: 600; font-size: 14px">ভিটামিন ও মিনারেল</a><a href="S05-product-list.html" style="padding: 10px 14px; border-radius: 12px; background: #DDEFE6; color: #064E3B; font-weight: 600; font-size: 14px">গবাদি পশুর খাদ্য</a><a href="S05-product-list.html" style="padding: 10px 14px; border-radius: 12px; background: #DDEFE6; color: #064E3B; font-weight: 600; font-size: 14px">ওষুধ</a></div>
+<h2 style="margin: 20px 0 6px; font-size: 14px; font-weight: 600; color: #52635B">পণ্য</h2><a href="S07-product-detail.html" style="display: flex; gap: 12px; align-items: center; color: #16231D; padding: 8px 0; border-top: 1px solid #E6EDE9"><span style="width: 56px; height: 56px; border-radius: 12px; background: #E8F2ED; display: flex; align-items: flex-end; justify-content: center; flex: none"><dc-import name="Pack" kind="bottle" c="#087F5B" d="#064E3B" s="48" hint-size="48px,48px"></dc-import></span><span style="flex: 1; min-width: 0"><b style="font-weight: 600; display: block; line-height: 1.4">ক্যালসিয়াম সিরাপ</b><span style="font-size: 14px; color: #52635B">৪টি মাপ · ৳ ১২০ থেকে</span></span><span style="color: #7A8A82; display: flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M9 5l7 7-7 7"></path></svg></span></a><a href="S07-product-detail.html" style="display: flex; gap: 12px; align-items: center; color: #16231D; padding: 8px 0; border-top: 1px solid #E6EDE9"><span style="width: 56px; height: 56px; border-radius: 12px; background: #E8F2ED; display: flex; align-items: flex-end; justify-content: center; flex: none"><dc-import name="Pack" kind="tub" c="#C2572B" d="#8E3B19" s="48" hint-size="48px,48px"></dc-import></span><span style="flex: 1; min-width: 0"><b style="font-weight: 600; display: block; line-height: 1.4">ক্যালসিয়াম মাস্টার</b><span style="font-size: 14px; color: #52635B">প্রাণী ডাক্তারের নিজস্ব</span></span><span style="color: #7A8A82; display: flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M9 5l7 7-7 7"></path></svg></span></a><a href="S10-medicine-detail.html" style="display: flex; gap: 12px; align-items: center; color: #16231D; padding: 8px 0; border-top: 1px solid #E6EDE9"><span style="width: 56px; height: 56px; border-radius: 12px; background: #E8F2ED; display: flex; align-items: flex-end; justify-content: center; flex: none"><dc-import name="Pack" kind="vial" c="#2F6FB0" d="#1F4E8C" s="48" hint-size="48px,48px"></dc-import></span><span style="flex: 1; min-width: 0"><b style="font-weight: 600; display: block; line-height: 1.4">ক্যালসিয়াম ইনজেকশন</b><span style="font-size: 14px; color: #52635B">প্রেসক্রিপশন লাগবে</span></span><span style="color: #7A8A82; display: flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M9 5l7 7-7 7"></path></svg></span></a></section>
+<section style="padding: 20px 16px"><h2 style="margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #52635B">আগে যা খুঁজেছেন</h2><sc-for list="{{old}}" as="o" hint-placeholder-count="3"><div style="display: flex; align-items: center; border-bottom: 1px solid #DDE6E1"><a href="S05-product-list.html" style="flex: 1; min-height: 50px; display: flex; align-items: center; color: #16231D">{{o.n}}</a><button aria-label="{{o.l}}" onClick="{{o.del}}" style="width: 48px; height: 48px; border: 0; background: none; color: #52635B; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-for></section>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { o: ['গমের ভুসি', 'মুরগির পানির পাত্র', 'বিড়ালের লিটার'] };
+renderVals() { return { old: this.state.o.map((n) => ({ n, l: n + ' মুছুন', del: () => this.setState({ o: this.state.o.filter((x) => x !== n) }) })) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

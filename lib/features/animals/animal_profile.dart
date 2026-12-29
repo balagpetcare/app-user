@@ -23,7 +23,7 @@ String _identifierName(AppController c, dynamic kind) => switch (kind) {
 };
 
 String _reproName(AppController c, dynamic event) => switch (event) {
-  'INSEMINATED' => _planCopy(c, 'প্রজনন করানো হয়েছে', 'Inseminated'),
+  'HEAT' => _planCopy(c, 'হিট দেখা গেছে', 'Heat observed'),
   'PREGNANCY_CONFIRMED' => _planCopy(c, 'গর্ভ নিশ্চিত', 'Pregnancy confirmed'),
   'PREGNANCY_LOST' => _planCopy(c, 'গর্ভ নষ্ট', 'Pregnancy lost'),
   'CALVED' => _planCopy(c, 'বাচ্চা প্রসব', 'Calved'),
@@ -343,6 +343,104 @@ class AnimalProfileScreen extends StatelessWidget {
     }
   }
 
+  void _findAiTechnician(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NearbyProviderScreen(
+          language: controller.language,
+          api: controller.authApi,
+          animalId: animalId,
+        ),
+      ),
+    );
+  }
+
+  /// The genetics behind one completed service: bull code and name, breed, and the pedigree line the certificate
+  /// carries. Only the farmer's own animal's service appears here, and nothing about the technician or the company.
+  Widget _aiServiceSummary(
+    BuildContext context,
+    Map<String, dynamic> followUp,
+  ) {
+    final bull = _planMap(followUp['bull']);
+    final code = _planText(bull['code']);
+    final name = _planText(bull['name']);
+    final breed = _planText(followUp['breed'], _planText(bull['breed']));
+    final date = _planText(followUp['serviceDate']).split('T').first;
+    final straws = followUp['straws'];
+    final head = [
+      if (date.isNotEmpty) date,
+      if (code.isNotEmpty) '${tr('ষাঁড়', 'Bull')} $code',
+      if (name.isNotEmpty) name,
+      if (breed.isNotEmpty) breed,
+      if (straws != null)
+        '${_planDigits(controller, straws)} ${tr('স্ট্র', 'straws')}',
+    ].join(' · ');
+    final pedigree = [
+      if (_planText(bull['sire']).isNotEmpty)
+        '${tr('পিতা', 'Sire')} ${_planText(bull['sire'])}',
+      if (_planText(bull['dam']).isNotEmpty)
+        '${tr('মাতা', 'Dam')} ${_planText(bull['dam'])}',
+      if (_planText(bull['grandsire']).isNotEmpty)
+        '${tr('দাদা', 'Grandsire')} ${_planText(bull['grandsire'])}',
+    ].join(' · ');
+    if (head.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(head, style: Theme.of(context).textTheme.bodyMedium),
+          if (pedigree.isNotEmpty)
+            Text(pedigree, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+
+  void _optionalAiFollowUp(
+    BuildContext context,
+    Map<String, dynamic> followUp,
+    VoidCallback reload,
+  ) async {
+    final pregnancyDate = followUp['pregnancyCheckDate'];
+    final serviceDate = followUp['serviceDate'];
+    if (pregnancyDate == null && serviceDate == null) return;
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('ঐচ্ছিক প্রজনন নথি', 'Optional reproduction record')),
+        content: Text(
+          pregnancyDate != null
+              ? tr(
+                  'গর্ভধারণ পরীক্ষার ফল লিখবেন?',
+                  'Log pregnancy-check result?',
+                )
+              : tr(
+                  'প্রজনন করানো হয়েছে হিসেবে নথিভুক্ত করবেন?',
+                  'Record as inseminated?',
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(tr('এখন নয়', 'Skip')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(tr('নথিভুক্ত করুন', 'Record')),
+          ),
+        ],
+      ),
+    );
+    if (choice != true || !context.mounted) return;
+    final event = pregnancyDate != null ? 'PREGNANCY_CONFIRMED' : 'INSEMINATED';
+    await _write(context, 'POST', farmPath('reproduction'), {
+      'event': event,
+      'date': (pregnancyDate ?? serviceDate).toString().split('T').first,
+      'requestId': _planUuid(),
+    }, reload);
+  }
+
   Future<void> _reproduction(BuildContext context, VoidCallback reload) async {
     final form = await _planForm(
       context,
@@ -355,6 +453,7 @@ class AnimalProfileScreen extends StatelessWidget {
           required: true,
           options: {
             for (final e in [
+              'HEAT',
               'INSEMINATED',
               'PREGNANCY_CONFIRMED',
               'PREGNANCY_LOST',
@@ -779,17 +878,25 @@ class AnimalProfileScreen extends StatelessWidget {
         if (context != null &&
             reload != null &&
             h['verified'] != true &&
-            (h['kind'] == 'VACCINE' || h['kind'] == 'DEWORM'))
+            h['kind'] == 'VACCINE')
           TextButton(
             onPressed: () => _write(
               context,
               'DELETE',
-              '/${h['kind'] == 'VACCINE' ? 'vaccination' : 'deworming'}/records/${_planId(_planText(h['id']).split(':').last)}',
+              '/vaccination/records/${_planId(_planText(h['id']).split(':').last)}',
               null,
               reload,
               confirm: true,
             ),
             child: Text(tr('ভুল ছিল, লুকান', 'Hide mistake')),
+          ),
+        if (context != null && h['kind'] == 'DEWORM')
+          TextButton(
+            onPressed: () => Navigator.pushNamed(
+              context,
+              '/deworming/animals/$animalId/events',
+            ),
+            child: Text(tr('কৃমিনাশকের নথি দেখুন', 'View deworming events')),
           ),
       ],
     ),
@@ -799,7 +906,6 @@ class AnimalProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) => _PlanPage(
     controller: controller,
     title: tr('প্রাণীর প্রোফাইল', 'Animal profile'),
-    identity: '$farmId:$animalId',
     load: () async => controller.authApi.planningRequest(
       'GET',
       farmId == null ? '$animalPath/profile' : farmPath('profile'),
@@ -994,6 +1100,15 @@ class AnimalProfileScreen extends StatelessWidget {
             ],
           ),
         ),
+        _planHeading(context, tr('কৃমিনাশক পরিকল্পনা', 'Deworming schedule')),
+        _DashboardPanel(
+          child: ProviderScope(
+            overrides: [
+              dewormAuthApiProvider.overrideWithValue(controller.authApi),
+            ],
+            child: DewormPlanSummary(animalId: animalId),
+          ),
+        ),
         _planHeading(context, tr('স্বাস্থ্য ও পরিচর্যা', 'Health and care')),
         _DashboardPanel(
           child: Column(
@@ -1073,11 +1188,31 @@ class AnimalProfileScreen extends StatelessWidget {
                       '${group == 'dams' ? tr('মা', 'Dam') : tr('বাছুর', 'Calf')} · ${_planText(relative['name'], relative['id'].toString())}',
                     ),
                   ),
-              if (owner && farmId != null && a['sex'] == 'FEMALE')
+              for (final followUp in _planRows(data['aiServiceFollowUps'])) ...[
+                _aiServiceSummary(context, followUp),
+                TextButton(
+                  onPressed: () =>
+                      _optionalAiFollowUp(context, followUp, reload),
+                  child: Text(
+                    tr(
+                      'প্রজননের ফল নথিভুক্ত করুন (ঐচ্ছিক)',
+                      'Record reproduction result (optional)',
+                    ),
+                  ),
+                ),
+              ],
+              if (owner && farmId != null && a['sex'] == 'FEMALE') ...[
                 TextButton(
                   onPressed: () => _reproduction(context, reload),
-                  child: Text(tr('ঘটনা যোগ', 'Add event')),
+                  child: Text(tr('হিট দেখছি?', 'Heat observed?')),
                 ),
+                TextButton(
+                  onPressed: () => _findAiTechnician(context),
+                  child: Text(
+                    tr('AI টেকনিশিয়ান খুঁজুন', 'Find AI technician'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

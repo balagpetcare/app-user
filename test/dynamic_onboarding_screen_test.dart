@@ -31,8 +31,14 @@ Map<String, dynamic> _definition() => {
       'id': 'context',
       'type': 'single_choice',
       'required': true,
-      'label': _label('আপনি কী ধরনের ব্যবহারকারী?', 'Which type of user are you?'),
-      'help': _label('পরে যেকোনো সময় বদলাতে পারবেন।', 'You can change this later.'),
+      'label': _label(
+        'আপনি কী ধরনের ব্যবহারকারী?',
+        'Which type of user are you?',
+      ),
+      'help': _label(
+        'পরে যেকোনো সময় বদলাতে পারবেন।',
+        'You can change this later.',
+      ),
       'options': ['PET', 'FARM', 'BOTH'],
       'optionLabels': {
         'PET': _label('পোষা প্রাণীর মালিক', 'Pet owner'),
@@ -44,8 +50,14 @@ Map<String, dynamic> _definition() => {
       'id': 'pet_kinds',
       'type': 'multi_choice',
       'required': true,
-      'condition': {'field': 'context', 'in': ['PET', 'BOTH']},
-      'label': _label('আপনার কোন কোন পোষা প্রাণী আছে?', 'Which pets do you have?'),
+      'condition': {
+        'field': 'context',
+        'in': ['PET', 'BOTH'],
+      },
+      'label': _label(
+        'আপনার কোন কোন পোষা প্রাণী আছে?',
+        'Which pets do you have?',
+      ),
       'options': ['DOG', 'CAT', 'BIRD', 'OTHER'],
       'optionLabels': {
         'DOG': _label('কুকুর', 'Dog'),
@@ -58,9 +70,23 @@ Map<String, dynamic> _definition() => {
       'id': 'farm_kinds',
       'type': 'multi_choice',
       'required': true,
-      'condition': {'field': 'context', 'in': ['FARM', 'BOTH']},
-      'label': _label('আপনার খামারে কোন কোন প্রাণী আছে?', 'Which animals are on your farm?'),
-      'options': ['COW', 'BUFFALO', 'GOAT', 'SHEEP', 'CHICKEN', 'DUCK', 'OTHER'],
+      'condition': {
+        'field': 'context',
+        'in': ['FARM', 'BOTH'],
+      },
+      'label': _label(
+        'আপনার খামারে কোন কোন প্রাণী আছে?',
+        'Which animals are on your farm?',
+      ),
+      'options': [
+        'COW',
+        'BUFFALO',
+        'GOAT',
+        'SHEEP',
+        'CHICKEN',
+        'DUCK',
+        'OTHER',
+      ],
       'optionLabels': {
         'COW': _label('গরু', 'Cattle'),
         'GOAT': _label('ছাগল', 'Goat'),
@@ -70,9 +96,7 @@ Map<String, dynamic> _definition() => {
 };
 
 ({List<String> calls, Map<String, dynamic> state}) _harness() {
-  final state = <String, dynamic>{
-    'answers': <Map<String, dynamic>>[],
-  };
+  final state = <String, dynamic>{'answers': <Map<String, dynamic>>[]};
   return (calls: <String>[], state: state);
 }
 
@@ -90,7 +114,9 @@ AuthApi _api(
         return {
           'data': {
             'definition': _definition(),
-            'progress': state['answers'] is List && (state['answers'] as List).isNotEmpty
+            'progress':
+                state['answers'] is List &&
+                    (state['answers'] as List).isNotEmpty
                 ? {
                     'status': state['status'] ?? 'IN_PROGRESS',
                     'answers': state['answers'],
@@ -101,7 +127,11 @@ AuthApi _api(
       }
       if (method == 'PUT') {
         if (failSaveWith != null) throw failSaveWith;
-        final match = RegExp(r'^/onboarding/' + _customerWorkflowKey + r'/answers/([A-Za-z0-9_]+)$').firstMatch(path);
+        final match = RegExp(
+          r'^/onboarding/' +
+              _customerWorkflowKey +
+              r'/answers/([A-Za-z0-9_]+)$',
+        ).firstMatch(path);
         final stepId = match?.group(1);
         if (stepId == null) throw const ApiException('bad path');
         final answers = (state['answers'] as List)
@@ -110,26 +140,23 @@ AuthApi _api(
         answers.add({'stepId': stepId, 'value': body?['value']});
         state['answers'] = answers;
         return {
-          'data': {
-            'status': 'IN_PROGRESS',
-            'answers': state['answers'],
-          },
+          'data': {'status': 'IN_PROGRESS', 'answers': state['answers']},
         };
       }
       // POST complete
       state['status'] = 'COMPLETED';
       return {
-        'data': {
-          'status': 'COMPLETED',
-          'answers': state['answers'],
-        },
+        'data': {'status': 'COMPLETED', 'answers': state['answers']},
       };
     },
   );
 }
 
-Future<void> _pumpFlow(WidgetTester tester, AuthApi api,
-    {bool bengali = false}) async {
+Future<void> _pumpFlow(
+  WidgetTester tester,
+  AuthApi api, {
+  bool bengali = false,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: DynamicOnboardingPage(
@@ -154,17 +181,23 @@ void main() {
     expect(find.text('Pet owner'), findsOneWidget);
 
     // The only visible step is also the last, so the primary action is Finish.
-    final finishButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Finish'));
+    final finishButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Finish'),
+    );
     expect(finishButton.onPressed, isNull);
 
     await tester.tap(find.text('Pet owner'));
     await tester.pump();
     // Answering context reveals pet_kinds, so the action becomes Continue.
-    final enabled = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'));
+    final enabled = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Continue'),
+    );
     expect(enabled.onPressed, isNotNull);
   });
 
-  testWidgets('renders in Bengali with Bengali digit step count', (tester) async {
+  testWidgets('renders in Bengali with Bengali digit step count', (
+    tester,
+  ) async {
     final harness = _harness();
     await _pumpFlow(tester, _api(harness.calls, harness.state), bengali: true);
 
@@ -205,7 +238,8 @@ void main() {
     final putCalls = harness.calls.where((c) => c.startsWith('PUT')).toList();
     expect(putCalls, isNotEmpty);
     final answers = (harness.state['answers'] as List).cast<Map>();
-    final kinds = answers.firstWhere((a) => a['stepId'] == 'pet_kinds')['value'] as List;
+    final kinds =
+        answers.firstWhere((a) => a['stepId'] == 'pet_kinds')['value'] as List;
     expect(kinds, ['CAT']);
   });
 
@@ -226,7 +260,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Not saved'), findsOneWidget);
-    expect(find.text('Could not save. Check your connection and try again.'), findsOneWidget);
+    expect(
+      find.text('Could not save. Check your connection and try again.'),
+      findsOneWidget,
+    );
 
     // The choice remains selected on the same step.
     expect(find.text('Which type of user are you?'), findsOneWidget);
@@ -283,6 +320,29 @@ void main() {
 
     expect(finishedContext, isNull);
     expect(finishedCompleted, isFalse);
+  });
+
+  testWidgets('Later on a question also reports onLater', (tester) async {
+    final harness = _harness();
+    var laterCalls = 0;
+    var finished = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DynamicOnboardingPage(
+          api: _api(harness.calls, harness.state),
+          bengali: false,
+          onLater: () => laterCalls += 1,
+          onFinished: (context, {required completed}) => finished = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Do it later'));
+    await tester.pumpAndSettle();
+
+    expect(laterCalls, 1);
+    expect(finished, isTrue);
   });
 
   testWidgets('completing the workflow calls onFinished with the context', (

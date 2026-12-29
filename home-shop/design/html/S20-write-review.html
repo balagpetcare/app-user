@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S20 Write a review</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 860px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S09-reviews.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">মতামত লিখুন</h1><span style="width: 48px"></span></header>
+<div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 22px"><div style="display: flex; gap: 12px; align-items: center"><span style="width: 64px; height: 64px; border-radius: 12px; background: #F1EEE9; display: flex; align-items: flex-end; justify-content: center"><dc-import name="Pack" kind="bag" c="#D9762B" d="#A9541A" s="56" hint-size="56px,56px"></dc-import></span><div><b style="font-weight: 600">বিড়ালের শুকনো খাবার</b><br><span style="font-size: 14px; color: #52635B">মাছ, ১.৫ কেজি</span></div></div>
+<section><h2 style="margin: 0; font-size: 18px; line-height: 1.4; font-weight: 700; margin-bottom: 8px">পণ্যটি কেমন লেগেছে?</h2><div style="display: flex; justify-content: space-between"><sc-for list="{{stars}}" as="s" hint-placeholder-count="5"><button aria-label="{{s.l}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}" style="width: 60px; height: 60px; border: 0; background: none; padding: 0; color: {{s.c}}"><svg width="44" height="44" viewBox="0 0 24 24" fill="{{s.f}}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 7 7 .6-5.300 4.700 1.600 7.200L12 17.700 5.700 21.500l1.600-7.200L2 9.600 9 9z"></path></svg></button></sc-for></div><p style="margin: 4px 0 0; text-align: center; font-weight: 600">{{word}}</p></section>
+<label style="display: flex; flex-direction: column; gap: 8px; font-weight: 600">আপনার কথা<textarea placeholder="কী ভালো লেগেছে, কী ভালো লাগেনি" style="height: 120px; box-sizing: border-box; border: 1px solid #A9BDB3; border-radius: 12px; padding: 12px 14px; font: inherit; font-weight: 400; font-size: 16px; background: #ffffff; resize: none"></textarea></label>
+<button style="height: 84px; border: 2px dashed #A9BDB3; border-radius: 14px; background: #ffffff; font: inherit; font-weight: 600; color: #087F5B; display: flex; align-items: center; justify-content: center; gap: 10px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 8h4l2-3h4l2 3h4v11H4z"></path><circle cx="12" cy="13" r="3.500"></circle></svg>ছবি যোগ করুন</button></div><div style="margin-top: auto; background: #ffffff; border-top: 1px solid #DDE6E1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px"><button style="height: 52px; border-radius: 14px; background: #087F5B; color: #ffffff; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; font-family: inherit">মতামত জমা দিন</button></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { n: 4 };
+renderVals() { const n = this.state.n; return { word: ['', 'একদম ভালো না', 'ভালো না', 'মোটামুটি', 'ভালো', 'খুব ভালো'][n], stars: [1, 2, 3, 4, 5].map((i) => ({ l: bn(i) + ' তারা', on: i <= n, f: i <= n ? '#EABF42' : '#ffffff', c: i <= n ? '#B87A00' : '#8B9A93', pick: () => this.setState({ n: i }) })) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

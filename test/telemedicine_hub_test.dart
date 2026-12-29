@@ -60,6 +60,7 @@ void main() {
                     onDoctors: () => selected = 'doctor',
                     onAppointments: () => selected = 'appointments',
                     onMessages: () => selected = 'messages',
+                    onScan: () => selected = 'scan',
                   ),
                 ),
               ),

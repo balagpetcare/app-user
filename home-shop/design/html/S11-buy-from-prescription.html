@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S11 Buy from prescription</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 860px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S01-shop-home.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">প্রেসক্রিপশনের ওষুধ</h1><a href="S12-cart.html" aria-label="ঝুড়ি, ৩টি পণ্য" style="position: relative; width: 48px; height: 48px; color: #087F5B; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 9h18l-2 11H5zM8 9l3-6M16 9l-3-6"></path></svg><span style="position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; border-radius: 10px; background: #EABF42; color: #2B2100; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center">৩</span></a></header>
+<div style="background: #064E3B; color: #ffffff; padding: 16px; display: flex; gap: 14px; align-items: center"><img src="assets/img/cow.jpg" alt="" style="width: 64px; height: 64px; border-radius: 14px; object-fit: cover"><div style="flex: 1; min-width: 0"><b style="font-size: 18px; font-weight: 700">লালি</b><p style="margin: 0; font-size: 14px; color: #CFE6DB">ডা. [ডাক্তারের নাম] · ২০ ডিসেম্বর</p></div><a href="S11-buy-from-prescription.html" style="color: #ffffff; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; padding: 12px 0">কাগজ দেখুন</a></div>
+<div style="padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; color: #3A4A43">যেগুলো কিনবেন সেগুলোতে টিক দিন।</p>
+<sc-for list="{{items}}" as="m" hint-placeholder-count="2"><article style="background: #ffffff; border: 2px solid {{m.bd}}; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px"><label style="display: flex; gap: 12px; align-items: center; cursor: pointer"><input type="checkbox" checked="{{m.on}}" onChange="{{m.toggle}}" style="width: 26px; height: 26px; margin: 0; accent-color: #087F5B; flex: none"><dc-import name="Pack" kind="{{m.kind}}" c="{{m.c}}" d="{{m.d}}" s="60" hint-size="60px,60px"></dc-import><span style="flex: 1; min-width: 0"><b style="font-weight: 600; font-size: 16px; display: block; line-height: 1.4">{{m.name}}</b><span style="font-size: 14px; color: #52635B">{{m.pack}}</span></span></label>
+<div style="display: flex; justify-content: space-between; align-items: center"><b style="font-size: 18px; font-weight: 700">৳ {{m.t}}</b><div style="display: flex; align-items: center; border: 1px solid #A9BDB3; border-radius: 12px; background: #ffffff"><button aria-label="কমান" onClick="{{m.dec}}" style="width: 48px; height: 46px; border: 0; background: none; font-size: 22px; color: #087F5B; font-weight: 700">−</button><span style="min-width: 26px; text-align: center; font-weight: 700">{{m.q}}</span><button aria-label="বাড়ান" onClick="{{m.inc}}" style="width: 48px; height: 46px; border: 0; background: none; font-size: 22px; color: #087F5B; font-weight: 700">+</button></div></div></article></sc-for>
+<article style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 14px; display: flex; gap: 12px; align-items: center"><span style="opacity: .45; filter: grayscale(1)"><dc-import name="Pack" kind="bottle" c="#087F5B" d="#064E3B" s="60" hint-size="60px,60px"></dc-import></span><div style="flex: 1; min-width: 0"><b style="font-weight: 600; font-size: 16px; line-height: 1.4; display: block">ব্যথানাশক সলিউশন</b><span style="font-size: 14px; font-weight: 600; color: #A3261E">দোকানে এখন নেই</span><p style="margin: 4px 0 0; font-size: 14px; color: #3A4A43">নিজে বদলাবেন না। <a href="S11-buy-from-prescription.html" style="font-weight: 600; text-decoration: underline; text-underline-offset: 3px">বিকল্প জানতে ডাক্তারকে লিখুন</a></p></div></article>
+</div><div style="margin-top: auto; background: #ffffff; border-top: 1px solid #DDE6E1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; justify-content: space-between; font-size: 16px"><span>{{n}}টি ওষুধ</span><b style="font-weight: 700">৳ {{total}}</b></div><a href="S12-cart.html" style="height: 52px; border-radius: 14px; background: #087F5B; color: #ffffff; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 9h18l-2 11H5zM8 9l3-6M16 9l-3-6"></path></svg>ঝুড়িতে নিন</a></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { on: [true, true], q: [2, 1] };
+renderVals() { const s = this.state;
+const M = [{ name: 'কৃমিনাশক বোলাস', pack: '১০টির বক্স', p: 180, kind: 'box', c: '#2F6FB0', d: '#1F4E8C' }, { name: 'ভিটামিন ইনজেকশন', pack: '১০০ মিলি', p: 260, kind: 'vial', c: '#C2572B', d: '#8E3B19' }];
+const setQ = (i, v) => { const q = [...s.q]; q[i] = Math.max(1, Math.min(20, v)); this.setState({ q }); };
+return { n: bn(s.on.filter(Boolean).length), total: bn(M.reduce((a, m, i) => a + (s.on[i] ? m.p * s.q[i] : 0), 0)),
+items: M.map((m, i) => ({ ...m, on: s.on[i], bd: s.on[i] ? '#087F5B' : '#C5D3CC', t: bn(m.p * s.q[i]), q: bn(s.q[i]), inc: () => setQ(i, s.q[i] + 1), dec: () => setQ(i, s.q[i] - 1), toggle: () => { const on = [...s.on]; on[i] = !on[i]; this.setState({ on }); } })) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

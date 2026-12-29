@@ -1,0 +1,12 @@
+{
+  "source": "backend-contract-test",
+  "ok": true,
+  "data": {
+    "intent": "SLAUGHTER",
+    "onKey": "2026-12-20",
+    "result": {
+      "status": "UNKNOWN"
+    },
+    "treatmentsConsidered": 0
+  }
+}

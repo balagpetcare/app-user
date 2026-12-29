@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show ThemeMode, Drawer, Scrollable;
+import 'package:pranidoctor_user/features/shop/shop.dart';
 import 'package:pranidoctor_user/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,7 +37,7 @@ void main() {
     final controller = await AppController.load();
     await tester.pumpWidget(PraniDoctorUserApp(controller: controller));
     await tester.pump();
-    expect(find.text('সেবা বেছে নিন'), findsOneWidget);
+    expect(find.text('কাকে দরকার?'), findsOneWidget);
     expect(find.text('সেবা'), findsWidgets);
     expect(find.text('ইনবক্স'), findsWidgets);
     await tester.tap(find.byTooltip('মেনু'));
@@ -76,12 +77,12 @@ void main() {
       find.descendant(of: navigation, matching: find.text('খামার')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('খাদ্য ও রেশন'), findsOneWidget);
+    expect(find.text('খামার দেখতে লগইন করুন'), findsOneWidget);
     await tester.tap(
       find.descendant(of: navigation, matching: find.text('দোকান')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('দোকানের পণ্য তালিকা এখনো যুক্ত হয়নি।'), findsOneWidget);
+    expect(find.byType(ShopHomePage), findsOneWidget);
   });
 
   testWidgets('bars hide on downward scroll and return when idle', (

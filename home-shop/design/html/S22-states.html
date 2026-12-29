@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S22 Loading, not found, offline, price changed</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 1180px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 24px">
+<section style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #52635B">পণ্য আসছে</h2><div style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 20px 16px"><div style="display: flex; flex-direction: column; gap: 16px"><div style="display: flex; gap: 12px"><span style="width: 88px; height: 88px; border-radius: 12px; background: #E3EBE7"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding-top: 8px"><span style="height: 16px; width: 80%; border-radius: 6px; background: #E3EBE7"></span><span style="height: 14px; width: 45%; border-radius: 6px; background: #E3EBE7"></span><span style="height: 18px; width: 30%; border-radius: 6px; background: #E3EBE7"></span></span></div><div style="display: flex; gap: 12px"><span style="width: 88px; height: 88px; border-radius: 12px; background: #E3EBE7"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding-top: 8px"><span style="height: 16px; width: 80%; border-radius: 6px; background: #E3EBE7"></span><span style="height: 14px; width: 45%; border-radius: 6px; background: #E3EBE7"></span><span style="height: 18px; width: 30%; border-radius: 6px; background: #E3EBE7"></span></span></div></div></div></section>
+<section style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #52635B">খুঁজে পাওয়া যায়নি</h2><div style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 20px 16px"><div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px"><span style="width: 60px; height: 60px; border-radius: 18px; background: #DDEFE6; color: #064E3B; display: flex; align-items: center; justify-content: center; margin-bottom: 4px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="11" cy="11" r="7"></circle><path d="M16 16l5 5M9 9l4 4M13 9l-4 4"></path></svg></span><b style="font-size: 17px; font-weight: 700">এই নামে কিছু পাইনি</b><p style="margin: 0 0 10px; color: #52635B">বানান বদলে দেখুন, অথবা প্রাণী বেছে খুঁজুন।</p><button style="height: 52px; border-radius: 14px; border: 2px solid #087F5B; box-sizing: border-box; background: #ffffff; color: #087F5B; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; font-family: inherit">প্রাণী বেছে খুঁজুন</button></div></div></section>
+<section style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #52635B">ইন্টারনেট নেই</h2><div style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 20px 16px"><div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px"><span style="width: 60px; height: 60px; border-radius: 18px; background: #DDEFE6; color: #064E3B; display: flex; align-items: center; justify-content: center; margin-bottom: 4px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 9q9-7 18 0M7 13q5-4 10 0M12 18v.1M4 4l16 16"></path></svg></span><b style="font-size: 17px; font-weight: 700">ইন্টারনেট নেই</b><p style="margin: 0 0 10px; color: #52635B">ঝুড়ির পণ্য ঠিক আছে। লাইন এলে আবার চেষ্টা করুন।</p><button style="height: 52px; border-radius: 14px; border: 2px solid #087F5B; box-sizing: border-box; background: #ffffff; color: #087F5B; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; font-family: inherit">আবার চেষ্টা করুন</button></div></div></section>
+<section style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #52635B">দাম বদলেছে</h2><div style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 20px 16px"><div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px"><span style="width: 60px; height: 60px; border-radius: 18px; background: #DDEFE6; color: #064E3B; display: flex; align-items: center; justify-content: center; margin-bottom: 4px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 4v16M8 8h8M8 13h8"></path><circle cx="12" cy="12" r="10"></circle></svg></span><b style="font-size: 17px; font-weight: 700">একটি পণ্যের দাম বদলেছে</b><p style="margin: 0 0 10px; color: #52635B">ক্যালসিয়াম সিরাপ আগে ছিল ৳ ৪২০, এখন ৳ ৪৪০।</p><button style="height: 52px; border-radius: 14px; border: 2px solid #087F5B; box-sizing: border-box; background: #ffffff; color: #087F5B; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; font-family: inherit">নতুন দাম দেখে নিন</button></div></div></section>
+</div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

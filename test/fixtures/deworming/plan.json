@@ -1,0 +1,30 @@
+{
+  "source": "backend-contract-test",
+  "ok": true,
+  "data": {
+    "available": true,
+    "vetApproved": false,
+    "reviewPending": false,
+    "needsHistoryAnswer": false,
+    "needsGroupSelection": false,
+    "needsLactationAnswer": false,
+    "authorizedAt": null,
+    "vetNoteBn": null,
+    "weight": null,
+    "items": [
+      {
+        "id": "item-test-1",
+        "targetCode": "TARGET_MAIN",
+        "targetNameBn": "Test target",
+        "treatmentNo": null,
+        "plannedOnKey": "2026-12-20",
+        "windowEndKey": null,
+        "state": "DUE",
+        "instructionsBn": null,
+        "vetNoteBn": null,
+        "needsWeight": false,
+        "labelChecksBn": []
+      }
+    ]
+  }
+}

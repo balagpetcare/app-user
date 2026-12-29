@@ -10,17 +10,26 @@ void main() {
   });
 
   test('equals and in conditions mirror the server grammar', () {
-    final pet = step({'condition': {'field': 'context', 'in': ['PET', 'BOTH']}});
+    final pet = step({
+      'condition': {
+        'field': 'context',
+        'in': ['PET', 'BOTH'],
+      },
+    });
     expect(pet.appliesTo({'context': 'PET'}), isTrue);
     expect(pet.appliesTo({'context': 'BOTH'}), isTrue);
     expect(pet.appliesTo({'context': 'FARM'}), isFalse);
-    final only = step({'condition': {'field': 'context', 'equals': 'FARM'}});
+    final only = step({
+      'condition': {'field': 'context', 'equals': 'FARM'},
+    });
     expect(only.appliesTo({'context': 'FARM'}), isTrue);
     expect(only.appliesTo({'context': 'PET'}), isFalse);
   });
 
   test('a missing controlling answer hides the step', () {
-    final pet = step({'condition': {'field': 'context', 'equals': 'PET'}});
+    final pet = step({
+      'condition': {'field': 'context', 'equals': 'PET'},
+    });
     expect(pet.appliesTo({}), isFalse);
   });
 
@@ -28,7 +37,9 @@ void main() {
     final parsed = step({
       'required': true,
       'options': ['A', 'B'],
-      'optionLabels': {'A': {'bn': 'ক', 'en': 'A'}},
+      'optionLabels': {
+        'A': {'bn': 'ক', 'en': 'A'},
+      },
     });
     expect(parsed.required, isTrue);
     expect(parsed.options, ['A', 'B']);

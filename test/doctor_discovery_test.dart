@@ -133,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('গরু'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('অনলাইন পরামর্শ'));
+    await tester.tap(find.text('অনলাইন কনসালটেশন'));
     await tester.pumpAndSettle();
     expect(find.text('মিল থাকা ডাক্তার'), findsOneWidget);
   });
@@ -176,6 +176,7 @@ void main() {
                   'offeringId': 'o3',
                   'title': 'Care C',
                   'onlineAvailable': false,
+                  'bookingModes': ['INSTANT'],
                 },
               ],
             },
@@ -468,7 +469,9 @@ void main() {
           tester.testTextInput.hide();
           await tester.pumpAndSettle();
           await tap(bn ? 'অবস্থান নিশ্চিত করুন' : 'Confirm location');
-          await tester.tap(find.byType(ListTile).first);
+          final slot = find.text(bn ? 'বিকাল ৪:০০' : '4:00 PM');
+          await tester.ensureVisible(slot);
+          await tester.tap(slot);
           await tester.pumpAndSettle();
           final fields = find.byType(TextField);
           await tester.ensureVisible(fields.at(0));
@@ -646,18 +649,13 @@ void main() {
                 ),
               );
               await tester.pumpAndSettle();
-              expect(
-                find.text(
-                  language == AppLanguage.bengali
-                      ? 'সেবার ধরন বাছুন'
-                      : 'Choose care type',
-                ),
-                findsOneWidget,
-              );
+              // Pet species open the provider list directly; each care mode is
+              // a button on the doctor card instead of a separate care screen.
+              expect(find.text('ডা. রহমান'), findsOneWidget);
               await tester.tap(
                 find.text(
                   language == AppLanguage.bengali
-                      ? 'অনলাইন পরামর্শ'
+                      ? 'অনলাইন কনসালটেশন'
                       : 'Online consultation',
                 ),
               );

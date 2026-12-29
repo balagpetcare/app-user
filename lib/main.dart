@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart'
@@ -11,15 +12,66 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:telemed_mobile/telemed_mobile.dart';
 
 import 'features/auth/auth_api.dart';
+import 'features/pd_ui/pd_ui.dart';
 import 'features/auth/auth_models.dart';
 import 'features/auth/dynamic_onboarding.dart';
 import 'features/auth/secure_token_storage.dart';
+import 'features/deworming/state/deworming_providers.dart';
+
+import 'features/shop/shop.dart';
+import 'features/shop/data/shop_api.dart';
+import 'features/shop/models/shop_models.dart';
+import 'features/shop/pages/shop_addresses_page.dart';
+import 'features/shop/pages/shop_home_page.dart';
+import 'features/shop/pages/shop_list_page.dart';
+import 'features/shop/pages/shop_order_pages.dart';
+import 'features/shop/pages/shop_product_page.dart';
+import 'features/shop/pages/shop_nav.dart';
+import 'features/shop/state/shop_state.dart';
+import 'features/shop/widgets/shop_format.dart';
+import 'features/shop/widgets/shop_ui.dart';
+
+// COMMUNITY BEGIN
+import 'features/community/community_screen.dart';
+// COMMUNITY END
+// FREE ZONE LIVE BEGIN
+import 'features/free_zone/free_zone_live.dart';
+// FREE ZONE LIVE END
+
 import 'features/ration/ration.dart';
+import 'features/deworming/pages/deworming_pages.dart';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'features/home/enterprise_dashboard.dart';
 part 'features/home/doctor_profile.dart';
 part 'features/home/doctor_directory.dart';
 part 'features/home/doctor_discovery.dart';
+part 'features/home/provider_directory.dart';
+part 'features/home/provider_traffic.dart';
+part 'features/home/home_shop_sections.dart';
+part 'features/wallet/user_wallet.dart';
+part 'features/farm/farm_shell.dart';
+part 'features/farm/farm_data.dart';
+part 'features/farm/farm_ui.dart';
+part 'features/farm/farm_bulk_weight.dart';
+part 'features/farm/farm_section_detail.dart';
+part 'features/farm/farm_pages.dart';
+part 'features/farm/farm_actions.dart';
+part 'features/farm/farm_add_animal.dart';
+part 'features/farm/farm_animal_forms.dart';
+part 'features/farm/farm_animal_list.dart';
+part 'features/farm/farm_animal_profile.dart';
+part 'features/farm/farm_checker.dart';
+part 'features/farm/farm_feed.dart';
+part 'features/farm/farm_group_ration.dart';
+part 'features/farm/farm_health.dart';
+part 'features/farm/farm_library.dart';
+part 'features/farm/farm_ops_pages.dart';
+part 'features/farm/farm_quick_check.dart';
+part 'features/farm/farm_ration_hub.dart';
+part 'features/farm/farm_registration.dart';
+
 part 'features/home/telemedicine_hub.dart';
 part 'features/account/enterprise_account.dart';
 part 'features/account/enterprise_auth_flow.dart';
@@ -30,6 +82,33 @@ part 'features/farms/farm_operations.dart';
 part 'features/farms/farm_all_care_schedule.dart';
 part 'features/animals/animal_profile.dart';
 part 'features/home/app_navigation.dart';
+part 'features/haat/haat.dart';
+part 'features/haat/haat_ui.dart';
+part 'features/haat/haat_list.dart';
+part 'features/haat/haat_detail.dart';
+part 'features/haat/haat_sell.dart';
+part 'features/haat/haat_post_animal.dart';
+part 'features/haat/haat_post_produce.dart';
+part 'features/haat/haat_post_price.dart';
+part 'features/haat/haat_myads.dart';
+part 'features/booking/add_animal_flow.dart';
+part 'features/booking/animal_picker.dart';
+part 'features/booking/booking_data.dart';
+part 'features/booking/booking_models.dart';
+part 'features/booking/booking_screen.dart';
+part 'features/booking/booking_style.dart';
+part 'features/booking/booking_widgets.dart';
+part 'features/booking/time_selection_screen.dart';
+
+Route<dynamic>? dewormingRoute(RouteSettings settings) {
+  final name = settings.name ?? '';
+  final match = RegExp(r'^/deworming/records/([^/]+)$').firstMatch(name);
+  return match == null
+      ? null
+      : MaterialPageRoute<void>(
+          builder: (_) => DewormHistoryPage(animalId: match.group(1)!),
+        );
+}
 
 const _green = Color(0xFF087F5B);
 const _darkGreen = Color(0xFF064E3B);
@@ -240,6 +319,7 @@ class T {
     },
     'home': {AppLanguage.bengali: 'হোম', AppLanguage.english: 'Home'},
     'farm': {AppLanguage.bengali: 'আমার খামার', AppLanguage.english: 'My Farm'},
+    'haat': {AppLanguage.bengali: 'হাট', AppLanguage.english: 'Haat'},
     'farmTab': {AppLanguage.bengali: 'খামার', AppLanguage.english: 'Farm'},
     'shopTab': {AppLanguage.bengali: 'দোকান', AppLanguage.english: 'Shop'},
     'services': {AppLanguage.bengali: 'সেবা', AppLanguage.english: 'Services'},
@@ -521,6 +601,9 @@ class PraniDoctorUserApp extends StatelessWidget {
       scaffoldBackgroundColor: dark
           ? const Color(0xFF101A16)
           : const Color(0xFFF7FAF8),
+      // COMMUNITY BEGIN
+      extensions: [dark ? CommunityColors.dark : CommunityColors.light],
+      // COMMUNITY END
       fontFamily: 'NotoSansBengali',
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
@@ -573,10 +656,15 @@ class PraniDoctorUserApp extends StatelessWidget {
         darkTheme: themeFor(Brightness.dark),
         themeMode: state.themeMode,
         locale: Locale(state.language == AppLanguage.bengali ? 'bn' : 'en'),
+        navigatorObservers: [onboardingRouteObserver],
         home: OnboardingGate(
           api: state.authApi,
           bengali: state.language == AppLanguage.bengali,
+          userId: state.user?.id,
           child: HomeShell(controller: state),
+          onCompleted: (chosen) {
+            if (chosen == 'FARM') _HomeShellState.instance?.openFarmTab();
+          },
         ),
       ),
     );
@@ -657,6 +745,12 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  /// The visible home shell, so the onboarding hand-off can open the farm tab.
+  static _HomeShellState? instance;
+
+  /// Opens the Farm tab, where the existing farm registration starts.
+  void openFarmTab() => select(_AppDestination.farm);
+
   final scaffoldKey = GlobalKey<ScaffoldState>();
   int index = _AppDestination.home;
   int homeRevision = 0;
@@ -687,6 +781,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    instance = this;
     TelemedPush.openNotificationId.addListener(handlePushNotification);
     handlePushNotification();
   }
@@ -699,6 +794,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    if (identical(instance, this)) instance = null;
     TelemedPush.openNotificationId.removeListener(handlePushNotification);
     revealTimer?.cancel();
     super.dispose();
@@ -830,6 +926,79 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  /// Cross-feature routing for community home cards. Shop targets open the
+  /// shop page wrapped in the active shop session; haat listings open the
+  /// listing detail (fetched fresh from the server by id); doctor topics open
+  /// the doctor profile. Without a live shop session, shop targets show a
+  /// friendly "not available" snackbar.
+  CommunityNavDelegate _communityNav() => CommunityNavDelegate(
+    openShopCategory: (context, department, title) {
+      final session = context
+          .dependOnInheritedWidgetOfExactType<ShopScope>()
+          ?.session;
+      if (session == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('এই লিঙ্কটি এখন খোলা যাচ্ছে না।'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ShopScope(
+            session: session,
+            child: ShopListPage(
+              query: ShopListQuery(department: department, title: title),
+            ),
+          ),
+        ),
+      );
+    },
+    openShopProduct: (context, kind, id) {
+      final session = context
+          .dependOnInheritedWidgetOfExactType<ShopScope>()
+          ?.session;
+      if (session == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('এই লিঙ্কটি এখন খোলা যাচ্ছে না।'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ShopScope(
+            session: session,
+            child: ShopProductPage(kind: kind, id: id),
+          ),
+        ),
+      );
+    },
+    openHaatListing: (context, listingId) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => HaatListingPage(
+            scope: HaatScope(
+              api: widget.controller.authApi,
+              language: language,
+              userId: widget.controller.user?.id,
+              onAddAnimal: (animalId) async {
+                openRegistry(false);
+                return true;
+              },
+            ),
+            listing: {'id': listingId},
+          ),
+        ),
+      );
+    },
+    openDoctorTopic: (context, doctorId) => openDoctorProfile(doctorId),
+  );
+
   void openNotifications() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => Scaffold(
@@ -870,10 +1039,10 @@ class _HomeShellState extends State<HomeShell> {
         onDoctors: openDoctors,
         onAppointments: openAppointments,
         onMessages: openMessages,
+        onScan: () => _placeholder(context, language, 'prescription'),
       ),
     ),
   );
-
   void openDestination(String key) {
     Navigator.pop(context);
     if (key == 'telemedicine') return openTelemedicine();
@@ -893,6 +1062,37 @@ class _HomeShellState extends State<HomeShell> {
       return select(_AppDestination.inbox);
     }
     if (key == 'shop') return select(_AppDestination.shop);
+    // COMMUNITY BEGIN
+    if (key == 'community') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CommunityHomeScreen(
+            api: CommunityApi(widget.controller.authApi),
+            nav: _communityNav(),
+          ),
+        ),
+      );
+      return;
+    }
+    // COMMUNITY END
+    if (key == 'haat') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => HaatHomePage(
+            scope: HaatScope(
+              api: widget.controller.authApi,
+              language: language,
+              userId: widget.controller.user?.id,
+              onAddAnimal: (animalId) async {
+                openRegistry(false);
+                return true;
+              },
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     if (key == 'profile' || key == 'login') {
       return select(_AppDestination.profile);
     }
@@ -928,7 +1128,7 @@ class _HomeShellState extends State<HomeShell> {
         child: Column(
           children: [
             _SlidingBar(
-              visible: barsVisible,
+              visible: barsVisible && index != _AppDestination.farm,
               child: AppHeader(
                 language: language,
                 user: widget.controller.user,
@@ -949,23 +1149,33 @@ class _HomeShellState extends State<HomeShell> {
                       onNavigate: select,
                       onFarms: () => openRegistry(true),
                       onAnimals: () => openRegistry(false),
+                      onAppointments: openAppointments,
+                      onMessages: openMessages,
+                      onScan: () =>
+                          _placeholder(context, language, 'prescription'),
                     ),
-                    _FarmTab(
-                      language: language,
-                      onFarms: () => openRegistry(true),
-                      onAnimals: () => openRegistry(false),
-                      onFeed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => FeedManagementScreen(
-                            controller: widget.controller,
-                          ),
-                        ),
-                      ),
+                    FarmTab(
+                      controller: widget.controller,
+                      api: LiveFarmDataSource(widget.controller.authApi),
                     ),
                     EnterpriseServices(
                       language: language,
                       onDoctors: openDoctors,
                       onNearbyMap: openNearbyMap,
+                      onWallet: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => UserWalletScreen(
+                            api: widget.controller.authApi,
+                            language: language,
+                          ),
+                        ),
+                      ),
+                      onShop: () => select(_AppDestination.shop),
+                      onFarms: () => openRegistry(true),
+                      onTelemedicine: openTelemedicine,
+                      onPrescriptions: () =>
+                          _placeholder(context, language, 'prescription'),
+                      onInventory: () => openRegistry(true),
                       api: widget.controller.authApi,
                     ),
                     EnterpriseInbox(
@@ -974,7 +1184,7 @@ class _HomeShellState extends State<HomeShell> {
                       onMessages: openMessages,
                       active: index == _AppDestination.inbox,
                     ),
-                    _ShopTab(language: language),
+                    _ShopTab(controller: widget.controller),
                   ],
                 ),
               ),
@@ -1012,10 +1222,10 @@ class _NavigationDrawer extends StatelessWidget {
     ('services', Icons.medical_services_outlined),
     ('inbox', Icons.chat_bubble_outline),
     ('shop', Icons.storefront_outlined),
+    ('haat', Icons.store_mall_directory_outlined),
     ('messages', Icons.forum_outlined),
     ('telemedicine', Icons.video_call_outlined),
     ('appointments', Icons.calendar_month_outlined),
-    ('farm', Icons.agriculture_outlined),
     ('animals', Icons.pets_outlined),
     ('profile', Icons.person_outline),
     ('settings', Icons.settings_outlined),

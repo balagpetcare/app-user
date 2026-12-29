@@ -1,0 +1,9 @@
+{
+  "source": "backend-contract-test",
+  "ok": true,
+  "data": {
+    "subjectKind": "ANIMAL",
+    "subjectId": "animal-test-1",
+    "historyDeclaration": null
+  }
+}

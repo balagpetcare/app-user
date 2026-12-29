@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S12 Cart</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 980px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S01-shop-home.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">আমার ঝুড়ি</h1><span style="width: 48px"></span></header>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{items}}" as="m" hint-placeholder-count="3"><article style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 14px; display: flex; gap: 14px"><span style="width: 76px; height: 86px; border-radius: 12px; background: #E8F2ED; display: flex; align-items: flex-end; justify-content: center; flex: none; overflow: hidden"><dc-import name="Pack" kind="{{m.kind}}" c="{{m.c}}" d="{{m.d}}" s="68" hint-size="68px,68px"></dc-import></span><div style="flex: 1; min-width: 0"><div style="display: flex; justify-content: space-between; gap: 4px"><b style="font-weight: 600; font-size: 16px; line-height: 1.4">{{m.name}}</b><button aria-label="{{m.rm}}" onClick="{{m.del}}" style="width: 44px; height: 44px; margin: -10px -10px 0 0; border: 0; background: none; color: #52635B; padding: 0; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"></path></svg></button></div><span style="font-size: 14px; color: #52635B">{{m.pack}}</span><div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px"><b style="font-size: 17px; font-weight: 700">৳ {{m.t}}</b><div style="display: flex; align-items: center; border: 1px solid #A9BDB3; border-radius: 12px; background: #ffffff"><button aria-label="কমান" onClick="{{m.dec}}" style="width: 48px; height: 46px; border: 0; background: none; font-size: 22px; color: #087F5B; font-weight: 700">−</button><span style="min-width: 26px; text-align: center; font-weight: 700">{{m.q}}</span><button aria-label="বাড়ান" onClick="{{m.inc}}" style="width: 48px; height: 46px; border: 0; background: none; font-size: 22px; color: #087F5B; font-weight: 700">+</button></div></div></div></article></sc-for>
+<sc-if value="{{rx}}" hint-placeholder-val="{{ true }}"><div style="display: flex; gap: 10px; align-items: center; background: #E6EEF8; color: #163A69; border-radius: 12px; padding: 12px 14px; font-size: 14px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 4h5a4 4 0 0 1 0 8H7zM7 4v14M12 12l7 8M19 12l-7 8"></path></svg><span>কৃমিনাশক বোলাস ‘লালি’র প্রেসক্রিপশন থেকে নেওয়া</span></div></sc-if>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><div style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 32px 20px; text-align: center"><b style="font-size: 17px">ঝুড়ি খালি</b><p style="margin: 4px 0 16px; color: #52635B">দোকান থেকে পণ্য বেছে নিন।</p><a href="S01-shop-home.html" style="height: 52px; border-radius: 14px; border: 2px solid #087F5B; box-sizing: border-box; background: #ffffff; color: #087F5B; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px">দোকানে যান</a></div></sc-if>
+<a href="S19-coupons.html" style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; min-height: 54px; padding: 0 14px; display: flex; align-items: center; gap: 10px; color: #16231D; font-weight: 600"><span style="color: #087F5B; display: flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 12V4h8l8 8-8 8z"></path><path d="M8 8v.1"></path></svg></span>কুপন আছে?<span style="margin-left: auto; color: #087F5B">যোগ করুন</span></a><section style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: space-between"><span>পণ্যের দাম</span><span>৳ {{sub}}</span></div><div style="display: flex; justify-content: space-between"><span>পৌঁছে দেওয়ার খরচ</span><span>৳ {{ship}}</span></div><div style="display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; border-top: 1px solid #DDE6E1; padding-top: 10px"><span>মোট</span><span>৳ {{total}}</span></div></section>
+</div><div style="margin-top: auto; background: #ffffff; border-top: 1px solid #DDE6E1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px"><a href="S13-checkout.html" style="height: 52px; border-radius: 14px; background: #087F5B; color: #ffffff; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px">অর্ডার করতে এগিয়ে যান</a></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { items: [
+{ id: 1, name: 'কৃমিনাশক বোলাস', pack: '১০টির বক্স', p: 180, n: 2, kind: 'box', c: '#2F6FB0', d: '#1F4E8C' },
+{ id: 2, name: 'ক্যালসিয়াম সিরাপ', pack: '১ লিটার', p: 420, n: 1, kind: 'bottle', c: '#087F5B', d: '#064E3B' },
+{ id: 3, name: 'বিড়ালের শুকনো খাবার', pack: '১.৫ কেজি', p: 850, n: 1, kind: 'bag', c: '#D9762B', d: '#A9541A' }] };
+renderVals() { const L = this.state.items; const sub = L.reduce((a, m) => a + m.p * m.n, 0); const ship = L.length ? 60 : 0;
+const set = (id, v) => this.setState({ items: L.map((m) => m.id === id ? { ...m, n: Math.max(1, Math.min(20, v)) } : m) });
+return { sub: bn(sub), ship: bn(ship), total: bn(sub + ship), empty: !L.length, rx: L.some((m) => m.id === 1),
+items: L.map((m) => ({ ...m, q: bn(m.n), t: bn(m.p * m.n), rm: m.name + ' বাদ দিন', inc: () => set(m.id, m.n + 1), dec: () => set(m.id, m.n - 1), del: () => this.setState({ items: L.filter((x) => x.id !== m.id) }) })) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

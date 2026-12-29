@@ -42,8 +42,11 @@ class AuthApi {
   }
 
   Uri _uri(String path) => Uri.parse(
-    path.startsWith('/api/telemed/') || path.startsWith('/discovery/')
+    path.startsWith('/api/telemed/') || path.startsWith('/api/media/')
         ? '$baseUrl$path'
+        // Discovery is mounted at `/api/discovery` and answers `{ success, data, meta }`.
+        : path.startsWith('/discovery/')
+        ? '$baseUrl/api$path'
         : '$baseUrl/api/mobile$path',
   );
 
@@ -63,7 +66,11 @@ class AuthApi {
     try {
       final request = await _client
           .openUrl(method, _uri(path))
-          .timeout(const Duration(seconds: 10));
+          .timeout(
+            path.startsWith('/api/media/')
+                ? const Duration(seconds: 60)
+                : const Duration(seconds: 10),
+          );
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       request.headers.contentType = ContentType.json;
       if (token != null) {
@@ -71,7 +78,9 @@ class AuthApi {
       }
       if (body != null) request.write(jsonEncode(body));
       final response = await request.close().timeout(
-        const Duration(seconds: 10),
+        path.startsWith('/api/media/')
+            ? const Duration(seconds: 60)
+            : const Duration(seconds: 10),
       );
       final text = await response
           .transform(utf8.decoder)
@@ -140,6 +149,30 @@ class AuthApi {
       throw const ApiException('Network request failed.');
     }
   }
+
+  Future<dynamic> request(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async => _request(
+    method,
+    path,
+    body: body,
+    token: await storage.readAccessToken(),
+  );
+
+  // COMMUNITY BEGIN
+  Future<dynamic> communityRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async => _request(
+    method,
+    path,
+    body: body,
+    token: await storage.readAccessToken(),
+  );
+  // COMMUNITY END
 
   Future<AuthTokens> _tokens(String path, Map<String, dynamic> body) async =>
       AuthTokens.fromJson(
@@ -340,9 +373,16 @@ class AuthApi {
   Future<Map<String, dynamic>> publicDoctorProfile(
     String id, {
     bool slots = false,
+    String? species,
   }) async {
-    final path =
+    final base =
         '/api/telemed/doctors/${Uri.encodeComponent(id)}${slots ? '/slots' : ''}';
+    final params = <String, String>{
+      if (species != null && species.isNotEmpty) 'species': species,
+    };
+    final path = params.isEmpty
+        ? base
+        : '$base?${Uri(queryParameters: params).query}';
     final result = await _request('GET', path, retry: false);
     if (result is! Map) throw const FormatException('Invalid doctor profile.');
     return Map<String, dynamic>.from(result);
@@ -428,9 +468,11 @@ class AuthApi {
         '/feed/plan',
       },
     };
-    final planRead = method == 'GET' &&
+    final planRead =
+        method == 'GET' &&
         RegExp(r'^/feed/plan/[A-Za-z0-9_-]+(?:/nutrition)?$').hasMatch(route);
-    final productRead = method == 'GET' &&
+    final productRead =
+        method == 'GET' &&
         RegExp(r'^/feed/pd-products/[A-Za-z0-9_-]+$').hasMatch(route);
     if (allowed[method]?.contains(route) != true && !planRead && !productRead) {
       throw ArgumentError('Unsupported feed route.');
@@ -492,8 +534,7 @@ class AuthApi {
     String? category,
     String? areaId,
     int page = 1,
-  }) => _authenticatedObject(
-    'GET',
+  }) => _discoveryObject(
     Uri(
       path: '/discovery/providers/nearby',
       queryParameters: {
@@ -517,8 +558,7 @@ class AuthApi {
     required String kind,
     required String id,
     String? areaId,
-  }) => _authenticatedObject(
-    'GET',
+  }) => _discoveryObject(
     Uri(
       path: '/discovery/providers/$kind/${Uri.encodeComponent(id)}',
       queryParameters: {'areaId': ?areaId},
@@ -553,8 +593,15 @@ class AuthApi {
   Future<Map<String, dynamic>> serviceCategories() async =>
       authObject(await _request('GET', '/service-categories', retry: false));
 
-  Future<Map<String, dynamic>> animalCatalog() =>
-      _authenticatedObject('GET', '/api/telemed/animal-catalog');
+  Future<Map<String, dynamic>> animalCatalog() async {
+    final result = await _request(
+      'GET',
+      '/api/telemed/animal-catalog',
+      retry: false,
+    );
+    if (result is! Map) throw const FormatException('Invalid animal catalog.');
+    return Map<String, dynamic>.from(result);
+  }
 
   Future<Map<String, dynamic>> discoverDoctorServices({
     required String species,
@@ -575,6 +622,55 @@ class AuthApi {
       'lng': ?lng,
     },
   );
+
+  /// Public doctor discovery — no session needed. The legacy mobile routes serve
+  /// this to guests and signed-in users alike (view=PROVIDERS stays separate).
+  Future<Map<String, dynamic>> publicDoctorDiscovery({
+    required String species,
+    required String mode,
+    String? areaId,
+    String? catalogId,
+    double? lat,
+    double? lng,
+  }) async => authObject(
+    await _request(
+      'POST',
+      '/doctor-discovery',
+      body: {
+        'species': species,
+        'mode': mode,
+        'areaId': ?areaId,
+        'catalogId': ?catalogId,
+        'lat': ?lat,
+        'lng': ?lng,
+      },
+      retry: false,
+    ),
+  );
+
+  /// Public instant-consultation animal catalogue for the emergency flow.
+  /// The telemed routes answer flat (no {ok,data} envelope).
+  Future<Map<String, dynamic>> publicInstantSpecies() async {
+    final result = await _request(
+      'GET',
+      '/api/telemed/instant/species',
+      retry: false,
+    );
+    if (result is! Map) throw const FormatException('Invalid instant species.');
+    return Map<String, dynamic>.from(result);
+  }
+
+  /// Public per-doctor offering rows used by the choose-animal screen.
+  /// The telemed route answers flat (no {ok,data} envelope).
+  Future<Map<String, dynamic>> publicAnimalServices(String doctorId) async {
+    final result = await _request(
+      'GET',
+      '/api/telemed/doctors/$doctorId/animal-services',
+      retry: false,
+    );
+    if (result is! Map) throw const FormatException('Invalid animal services.');
+    return Map<String, dynamic>.from(result);
+  }
 
   Future<Map<String, dynamic>> discoveryAreas(String query) =>
       _authenticatedObject(
@@ -664,14 +760,17 @@ class AuthApi {
     }
   }
 
-  Future<Map<String, dynamic>> serviceBookingSlots(String offeringId) =>
-      _authenticatedObject(
-        'GET',
-        Uri(
-          path: '/bookings/slots',
-          queryParameters: {'offeringId': offeringId},
-        ).toString(),
-      );
+  /// [areaId] keeps only the days a planned home visit covers that area.
+  Future<Map<String, dynamic>> serviceBookingSlots(
+    String offeringId, {
+    String? areaId,
+  }) => _authenticatedObject(
+    'GET',
+    Uri(
+      path: '/bookings/slots',
+      queryParameters: {'offeringId': offeringId, 'areaId': ?areaId},
+    ).toString(),
+  );
 
   Future<Map<String, dynamic>> serviceBookingQuote(
     String offeringId,
@@ -741,8 +840,13 @@ class AuthApi {
     final allowed = <String, List<String>>{
       'GET': [
         r'/site',
+        r'/site/overview',
         r'/farm-types',
         r'/farm-ops/my-farms',
+        r'/feed/(section-formula|section-formula/check|milk-calves|farm-plan|today|store|mix)',
+        r'/finance/reports',
+        '$farm/herd-status',
+        r'/animals',
         r'/animal-identifiers/search',
         '/vaccination/animals/$id/history-options',
         '/(vaccination|deworming)/animals/$id/setup',
@@ -754,6 +858,10 @@ class AuthApi {
       ],
       'POST': [
         r'/site/sections',
+        r'/feed/(section-formula|mix|today|analyze|quick-check|plan|farm-list/add|store/ledger)',
+        '$farm/animals/$id/(sex|stage|reproduction)',
+        '$farm/(stages/bulk|sheds/assign|payroll/$id/attendance)',
+        '$animal/(weight|weight/preview|photos)',
         r'/health/history',
         r'/treatments',
         r'/milk',
@@ -767,11 +875,12 @@ class AuthApi {
       ],
       'PUT': [
         r'/site',
+        r'/feed/farm-list',
         '$farm/(profile|sheds/$id|payroll/$id/salary)',
         '/care/animals/$id/checkin',
         '/(vaccination|deworming)/animals/$id/setup',
       ],
-      'PATCH': [animal],
+      'PATCH': [animal, '$animal/deactivate'],
       'DELETE': [
         '/(vaccination|deworming)/records/$id',
         '$animal/identifiers/$id',
@@ -785,7 +894,9 @@ class AuthApi {
         uri.hasFragment ||
         allowed[method]?.any((pattern) => RegExp('^$pattern\$').hasMatch(p)) !=
             true) {
-      throw ArgumentError('Unsupported planning route.');
+      // ignore: avoid_print
+      print('[planningRequest] rejected $method $path (parsed path: "$p")');
+      throw ArgumentError('Unsupported planning route: $method $path');
     }
     return _authenticatedObject(method, path, body: body);
   }
@@ -961,6 +1072,250 @@ class AuthApi {
     return Map<String, dynamic>.from(result);
   }
 
+  static final RegExp _haatRoutePattern = RegExp(
+    r'^/(categories|areas|listings|listings/[A-Za-z0-9_-]+(/(submit|close|sold|report|contact|messages))?|listings/[A-Za-z0-9_-]+/photos/[A-Za-z0-9_-]+|listings/mine|contacts|contacts/[A-Za-z0-9_-]+/(accept|decline|reveal|messages)|contacts/[A-Za-z0-9_-]+/messages|messages|blocks|blocks/[A-Za-z0-9_-]+|price-help)$',
+  );
+  Future<Map<String, dynamic>> haatRequest(
+    String method,
+    String route, {
+    Map<String, String> query = const {},
+    Map<String, dynamic>? body,
+  }) async {
+    final path = route.startsWith('/') ? route : '/$route';
+    if (!_haatRoutePattern.hasMatch(path))
+      throw ArgumentError('Invalid haat path');
+    final suffix = query.isEmpty ? '' : '?${Uri(queryParameters: query).query}';
+    final result = await _request(
+      method,
+      '/haat$path$suffix',
+      body: body,
+      token: await storage.readAccessToken(),
+    );
+    if (result is Map && result['ok'] == true && result['data'] is List) {
+      return {'items': result['data']};
+    }
+    if (result is Map && result['ok'] == true && result['data'] == null) {
+      return const {};
+    }
+    return result is Map ? authObject(result) : const {};
+  }
+
+  Future<Uint8List?> haatPhoto(String listingId, String assetId) async {
+    final data = await haatRequest(
+      'GET',
+      '/listings/${Uri.encodeComponent(listingId)}/photos/${Uri.encodeComponent(assetId)}',
+    );
+    final url = data['url'];
+    return url is String ? animalPhoto(url) : null;
+  }
+
+  Future<Map<String, dynamic>> booksRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String> query = const {},
+  }) async {
+    final suffix = query.isEmpty ? '' : '?${Uri(queryParameters: query).query}';
+    final value = await _request(
+      method,
+      '/books$path$suffix',
+      body: body,
+      token: await storage.readAccessToken(),
+    );
+    return authObject(value);
+  }
+
+  Future<Uint8List> booksBytes(String path) async {
+    final token = await storage.readAccessToken();
+    final response = await _client.getUrl(_uri('/books$path'))
+      ..headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final result = await (await response.close()).fold<BytesBuilder>(
+      BytesBuilder(copy: false),
+      (b, c) {
+        b.add(c);
+        return b;
+      },
+    );
+    return result.takeBytes();
+  }
+
+  /// A book package, streamed to [sink].
+  ///
+  /// The reply's status is read before a single byte is kept: an expired session is refreshed once
+  /// and the request repeated, and any other error is raised with the server's own message. (It used
+  /// to stream whatever came back, so an error page was written into the book file, the integrity
+  /// check then failed, and the part file left behind broke every later attempt.)
+  ///
+  /// With [range] set the server must answer 206. A 200 means it ignored the range and is sending the
+  /// whole file, so [BooksRangeIgnored] is raised and the caller starts again from zero.
+  Future<int> booksDownload(
+    String path,
+    IOSink sink, {
+    String? range,
+    void Function(int received)? onReceived,
+    bool Function()? stopped,
+    bool retry = true,
+  }) async {
+    if (baseUrl.isEmpty) {
+      throw const ApiException('API_BASE_URL is not configured.');
+    }
+    final token = await storage.readAccessToken();
+    final request = await _client
+        .getUrl(_uri('/books$path'))
+        .timeout(const Duration(seconds: 20));
+    if (token != null) {
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    }
+    if (range != null) request.headers.set(HttpHeaders.rangeHeader, range);
+    final response = await request.close().timeout(const Duration(seconds: 30));
+    if (response.statusCode == HttpStatus.unauthorized &&
+        retry &&
+        token != null) {
+      await response.drain<void>().catchError((_) {});
+      if (await _refresh()) {
+        return booksDownload(
+          path,
+          sink,
+          range: range,
+          onReceived: onReceived,
+          stopped: stopped,
+          retry: false,
+        );
+      }
+      throw const ApiException(
+        'Your session has ended. Sign in again.',
+        statusCode: 401,
+      );
+    }
+    if (response.statusCode != HttpStatus.ok &&
+        response.statusCode != HttpStatus.partialContent) {
+      throw ApiException(
+        await _downloadError(response),
+        statusCode: response.statusCode,
+      );
+    }
+    if (range != null && response.statusCode != HttpStatus.partialContent) {
+      await response.drain<void>().catchError((_) {});
+      throw const BooksRangeIgnored();
+    }
+    var received = 0;
+    await for (final chunk in response) {
+      if (stopped?.call() == true) break;
+      sink.add(chunk);
+      received += chunk.length;
+      onReceived?.call(received);
+    }
+    return received;
+  }
+
+  /// The server's own sentence for a refused package, when it sent one.
+  Future<String> _downloadError(HttpClientResponse response) async {
+    String text;
+    try {
+      text = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      text = '';
+    }
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        final error = decoded['error'];
+        final message = error is Map ? error['message'] : decoded['message'];
+        if (message is String && message.isNotEmpty) return message;
+      }
+    } catch (_) {
+      // not JSON: fall through to the plain sentence below
+    }
+    return 'Request failed (${response.statusCode}).';
+  }
+
+  Future<String> uploadDoseProof(List<int> bytes, String mime) async =>
+      await _uploadImage(bytes, mime, purpose: 'DOSE_PROOF') as String;
+
+  Future<Map<String, dynamic>> shopRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String> query = const {},
+  }) async {
+    final suffix = query.isEmpty ? '' : '?${Uri(queryParameters: query).query}';
+    final value = await _request(
+      method,
+      '/shop$path$suffix',
+      body: body,
+      token: await storage.readAccessToken(),
+    );
+    return value is Map ? authObject(value) : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> searchProviders(Map<String, String> query) =>
+      _discoveryObject(
+        '/discovery/providers/search?${Uri(queryParameters: query).query}',
+      );
+
+  /// A list reply becomes `{ items, meta, hasMore }` so the screens read one shape; a single object is returned as
+  /// it came. Works without a session, because the directory is public.
+  Future<Map<String, dynamic>> _discoveryObject(String path) async {
+    final decoded = await _request(
+      'GET',
+      path,
+      token: await storage.readAccessToken(),
+    );
+    if (decoded is! Map || decoded['success'] != true) {
+      throw const FormatException('Invalid server response.');
+    }
+    final data = decoded['data'];
+    final meta = decoded['meta'];
+    final out = data is Map
+        ? Map<String, dynamic>.from(data)
+        : <String, dynamic>{'items': data is List ? data : const <dynamic>[]};
+    if (meta is Map) {
+      out['meta'] = Map<String, dynamic>.from(meta);
+      if (meta['hasMore'] != null) out['hasMore'] = meta['hasMore'];
+    }
+    return out;
+  }
+
+  /// Which providers this customer saw, opened or tried to contact. Guests are not counted.
+  Future<void> recordProviderEvents(List<Map<String, String>> events) async {
+    final token = await storage.readAccessToken();
+    if (token == null || events.isEmpty) return;
+    await _request(
+      'POST',
+      '/discovery/events',
+      body: {'events': events},
+      token: token,
+    );
+  }
+
+  Future<void> createOrderHelpTicket({
+    required String orderNo,
+    required String message,
+  }) async {
+    await _request(
+      'POST',
+      '/shop/orders/$orderNo/help',
+      body: {'body': message},
+      token: await storage.readAccessToken(),
+    );
+  }
+
+  Future<Map<String, dynamic>> dewormingRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async => authObject(
+    await _request(
+      method,
+      path,
+      body: body,
+      token: await storage.readAccessToken(),
+    ) as Map,
+  );
+
   Future<void> logout() async {
     _clearCatalogCache();
     final token = await storage.readAccessToken();
@@ -972,6 +1327,15 @@ class AuthApi {
       await storage.clear();
     }
   }
+}
+
+/// The server sent the whole file although a range was asked for: whatever is already on disk
+/// cannot be appended to, so the caller throws away the part file and downloads again from zero.
+class BooksRangeIgnored implements Exception {
+  const BooksRangeIgnored();
+
+  @override
+  String toString() => 'The server ignored the range request.';
 }
 
 class ApiException implements Exception {

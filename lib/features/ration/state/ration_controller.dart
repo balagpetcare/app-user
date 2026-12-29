@@ -25,13 +25,15 @@ class RationController extends ChangeNotifier {
   Json? animal, weight;
   RationResult? result;
   int step = 1;
-  String purpose = 'DAIRY', breed = 'CROSSBRED';
+  String purpose = '';
+  String breed = 'CROSSBRED';
   double? milk, fat, gestation, age, gain;
   final selected = <String>{};
   final excluded = <String>{};
   final own = <String>{};
   final prices = <String, double>{};
   final customFeeds = <Json>[];
+  final stock = <String, Json>{};
 
   void _emit() {
     if (!_disposed) notifyListeners();
@@ -52,7 +54,7 @@ class RationController extends ChangeNotifier {
     weight = null;
     result = null;
     step = 1;
-    purpose = 'DAIRY';
+    purpose = '';
     breed = 'CROSSBRED';
     milk = null;
     fat = null;
@@ -64,6 +66,7 @@ class RationController extends ChangeNotifier {
     own.clear();
     prices.clear();
     customFeeds.clear();
+    stock.clear();
     _emit();
   }
 
@@ -135,6 +138,14 @@ class RationController extends ChangeNotifier {
   String? get animalId => textOf(animal?['id']);
   String get animalName =>
       textOf(animal?['name']) ?? textOf(animal?['tagNumber']) ?? animalId ?? '';
+  bool get libraryEmpty => (library?.allCodes.isEmpty ?? false);
+
+  Set<String> selectedForStep(int page) => selected
+      .where(
+        (code) =>
+            catalogue.any((f) => f.code == code && inGroup(f.group, page)),
+      )
+      .toSet();
   RationRequest get request => RationRequest(
     animalId!,
     RationAnimalInput(
@@ -146,6 +157,7 @@ class RationController extends ChangeNotifier {
       ageMonths: age,
       targetAdgKg: purpose == 'FATTENING' || purpose == 'GROWING' ? gain : null,
     ),
+    ingredientCodes: usableCodes.length <= 40 ? usableCodes : const [],
     excludedCodes: excluded.toList(),
   );
   List<String> get usableCodes => selected
@@ -165,6 +177,32 @@ class RationController extends ChangeNotifier {
     8 => group == 'COMPOUND_FEED' || group == 'MINERAL' || group == 'ADDITIVE',
     _ => false,
   };
+
+  /// Step 4 shows the farm's library in two blocks: roughage (0) and
+  /// concentrate (1) — the same split the API uses for the concentrate lock.
+  static const roughageGroups = {
+    'GREEN_FODDER',
+    'SILAGE',
+    'DRY_ROUGHAGE',
+    'ROUGHAGE',
+  };
+  bool inBlock(FeedIngredient f, int block) =>
+      (roughageGroups.contains(f.group)) == (block == 0);
+  List<FeedIngredient> blockFeeds(int block) => catalogue
+      .where((f) => inBlock(f, block) && selected.contains(f.code))
+      .toList();
+
+  bool isTicked(String code) =>
+      selected.contains(code) && !excluded.contains(code);
+  int get tickedCount => usableCodes.length;
+  int blockTicked(int block) =>
+      blockFeeds(block).where((f) => isTicked(f.code)).length;
+  void tickBlock(int block, bool tick) {
+    for (final f in blockFeeds(block)) {
+      includeFeed(f.code, tick);
+    }
+  }
+
   bool hasGroup(int page) => catalogue.any(
     (f) => usableCodes.contains(f.code) && inGroup(f.group, page),
   );
@@ -187,10 +225,14 @@ class RationController extends ChangeNotifier {
   }
 
   Future<void> chooseAnimal(Json value) async {
-    if (animalId != value['id']) excluded.clear();
+    if (animalId != value['id']) {
+      excluded.clear();
+      age = null;
+      result = null;
+    }
     animal = value;
+    age ??= numberOf(value['ageMonths']);
     weight = null;
-    result = null;
     _emit();
     await readWeight();
   }
@@ -227,6 +269,67 @@ class RationController extends ChangeNotifier {
       weightJump = e is ApiException && e.code == 'WEIGHT_JUMP';
       return false;
     }
+  }
+
+  /// Tape estimate from the server; null when the tape cannot be used.
+  Future<Json?> previewTape(double heartGirthCm, double bodyLengthCm) async {
+    final id = animalId;
+    if (id == null) return null;
+    try {
+      final data = await run(
+        () => api.weightPreview(
+          id,
+          heartGirthCm: heartGirthCm,
+          bodyLengthCm: bodyLengthCm,
+        ),
+      );
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> recordTape(
+    double kg, {
+    required double heartGirthCm,
+    required double bodyLengthCm,
+    bool acknowledge = false,
+  }) async {
+    final id = animalId;
+    if (id == null) return false;
+    try {
+      weightJump = false;
+      final data = await run(
+        () => api.recordTape(
+          id,
+          weightKg: kg,
+          heartGirthCm: heartGirthCm,
+          bodyLengthCm: bodyLengthCm,
+          acknowledgeJump: acknowledge,
+        ),
+      );
+      if (data == null || animalId != id) return false;
+      weight = objectOf(data['current']);
+      _emit();
+      return weight?['status'] == 'OK';
+    } catch (e) {
+      weightJump = e is ApiException && e.code == 'WEIGHT_JUMP';
+      return false;
+    }
+  }
+
+  /// Stock per feed code, for the amounts shown beside each feed in step 4.
+  Future<void> loadStock() async {
+    if (stock.isNotEmpty) return;
+    try {
+      final data = await run(api.store);
+      if (data == null) return;
+      for (final item in objectsOf(data['items'])) {
+        final code = textOf(item['code']);
+        if (code != null) stock[code] = item;
+      }
+      _emit();
+    } catch (_) {}
   }
 
   Future<bool> persistLibrary() async {
@@ -276,7 +379,7 @@ class RationController extends ChangeNotifier {
       _emit();
       return false;
     }
-    if (!await persistLibrary() || animalId == null) return false;
+    if (animalId == null) return false;
     try {
       final data = await run(() => api.calculate(request));
       if (data == null) return false;
@@ -296,6 +399,7 @@ class RationController extends ChangeNotifier {
       selected
         ..clear()
         ..addAll(data.allCodes);
+      excluded.removeWhere((c) => data.allCodes.contains(c));
       return await calculate();
     } catch (_) {
       return false;
@@ -313,3 +417,12 @@ class RationController extends ChangeNotifier {
     if (response == null) throw StateError('Session changed');
   }
 }
+
+/// Purpose codes the server accepts, with the short label used on cards.
+const rationPurposes = [
+  'FATTENING',
+  'DAIRY',
+  'DRY_PREGNANT',
+  'DRY_OPEN',
+  'GROWING',
+];
