@@ -1,0 +1,44 @@
+{
+  "source": "backend-contract-test",
+  "ok": true,
+  "data": {
+    "animalId": "animal-test-1",
+    "todayKey": "2026-12-20",
+    "setup": [],
+    "buckets": [
+      {
+        "key": "TODAY",
+        "tasks": [
+          {
+            "id": "DEWORM:item-test-1",
+            "kind": "DEWORM",
+            "titleBn": "কৃমির ওষুধ খাওয়ান",
+            "detailBn": null,
+            "noteBn": [],
+            "dueKey": "2026-12-20",
+            "windowEndKey": null,
+            "state": "DUE",
+            "approved": false,
+            "action": "OPEN_DEWORM_DOSE",
+            "productHintBn": "Test Brand",
+            "doseCard": {
+              "nameEn": "Test Brand",
+              "companyBn": null,
+              "amountBn": null,
+              "weightKg": null,
+              "routeBn": "মুখে খাওয়াতে হবে"
+            }
+          }
+        ]
+      }
+    ],
+    "counts": {
+      "overdue": 0,
+      "today": 1
+    },
+    "checkin": null,
+    "heldForUnwell": 0,
+    "heldForNoReport": 0,
+    "newAnimalNotice": null
+  }
+}

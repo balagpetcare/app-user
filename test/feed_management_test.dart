@@ -185,9 +185,9 @@ void main() {
   testWidgets('farm list recovers after a connection failure', (tester) async {
     final api = InterruptedFeedFixture();
     final controller = await fixture(api, AppLanguage.english);
-    await tester.pumpWidget(MaterialApp(
-      home: FeedManagementScreen(controller: controller),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(home: FeedManagementScreen(controller: controller)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Try again'), findsOneWidget);
     expect(controller.user, isNotNull);
@@ -202,9 +202,9 @@ void main() {
     tester,
   ) async {
     final controller = await fixture(ExpiredFeedFixture(), AppLanguage.english);
-    await tester.pumpWidget(MaterialApp(
-      home: FeedManagementScreen(controller: controller),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(home: FeedManagementScreen(controller: controller)),
+    );
     await tester.pumpAndSettle();
     expect(controller.user, isNull);
     expect(find.text('Sign in'), findsOneWidget);

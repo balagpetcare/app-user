@@ -130,12 +130,9 @@ class _FeedManagementScreenState extends State<FeedManagementScreen> {
   }
 
   Future<void> manageFarms() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => FarmPlanningHome(controller: widget.controller),
-      ),
-    );
-    if (mounted) await load();
+    // The farm home is a tab, not a page: hand back to it rather than pushing a
+    // second copy of it.
+    return;
   }
 
   @override

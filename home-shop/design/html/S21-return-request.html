@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S21 Return or complaint</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 940px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S17-my-orders.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">ফেরত ও অভিযোগ</h1><span style="width: 48px"></span></header>
+<div style="padding: 18px 16px; display: flex; flex-direction: column; gap: 20px"><div style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 12px; display: flex; gap: 12px; align-items: center"><span style="width: 60px; height: 60px; border-radius: 10px; background: #E8F2ED; display: flex; align-items: flex-end; justify-content: center"><dc-import name="Pack" kind="spray" c="#2F6FB0" d="#1F4E8C" s="52" hint-size="52px,52px"></dc-import></span><div><b style="font-weight: 600">জীবাণুনাশক স্প্রে</b><br><span style="font-size: 14px; color: #52635B">১২ ডিসেম্বরের অর্ডার</span></div></div>
+<section><h2 style="margin: 0; font-size: 18px; line-height: 1.4; font-weight: 700; margin-bottom: 10px">কী সমস্যা হয়েছে?</h2><div style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{why}}" as="y" hint-placeholder-count="4"><label style="background: {{y.bg}}; border: 2px solid {{y.bd}}; border-radius: 14px; min-height: 52px; box-sizing: border-box; padding: 0 14px; display: flex; gap: 12px; align-items: center; font-weight: 600; cursor: pointer"><input type="radio" name="why" checked="{{y.on}}" onChange="{{y.pick}}" style="width: 22px; height: 22px; margin: 0; accent-color: #087F5B">{{y.n}}</label></sc-for></div></section>
+<section><h2 style="margin: 0; font-size: 18px; line-height: 1.4; font-weight: 700; margin-bottom: 10px">সমস্যার ছবি দিন</h2><button style="width: 100%; height: 92px; border: 2px dashed #A9BDB3; border-radius: 14px; background: #ffffff; font: inherit; font-weight: 600; color: #087F5B; display: flex; align-items: center; justify-content: center; gap: 10px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 8h4l2-3h4l2 3h4v11H4z"></path><circle cx="12" cy="13" r="3.500"></circle></svg>ছবি তুলুন</button></section>
+<p style="margin: 0; color: #3A4A43">ফেরত মঞ্জুর হলে টাকা আপনার ওয়ালেটে জমা হবে।</p></div><div style="margin-top: auto; background: #ffffff; border-top: 1px solid #DDE6E1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px"><button style="height: 52px; border-radius: 14px; background: #087F5B; color: #ffffff; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; font-family: inherit">অভিযোগ পাঠান</button></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { i: 0 };
+renderVals() { return { why: ['ভাঙা বা ফুটো এসেছে', 'ভুল পণ্য এসেছে', 'মেয়াদ শেষ', 'অন্য সমস্যা'].map((n, i) => { const on = this.state.i === i; return { n, on, bd: on ? '#087F5B' : '#DDE6E1', bg: on ? '#EAF5F0' : '#ffffff', pick: () => this.setState({ i }) }; }) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

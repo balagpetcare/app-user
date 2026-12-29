@@ -121,12 +121,6 @@ void main() {
             await tester.ensureVisible(cat);
             await tester.tap(cat);
             await tester.pumpAndSettle();
-            final search = find.text(
-              bn ? 'প্রস্তুত ডাক্তার খুঁজুন' : 'Find available doctors',
-            );
-            await tester.ensureVisible(search);
-            await tester.tap(search);
-            await tester.pumpAndSettle();
             expect(find.text('Dr. Test'), findsOneWidget);
             expect(
               find.text(

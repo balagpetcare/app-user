@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>খাদ্য ভাণ্ডার</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.row{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px;background:#fff;border:1px solid #E3E9E5;border-radius:12px;cursor:pointer}
+.row.on{border:2px solid #0B6B57;background:#F1FAF6;padding:7px 15px}
+.row input{width:24px;height:24px;accent-color:#0B6B57;flex:none}
+.chip{display:inline-flex;gap:4px;align-items:center;padding:2px 10px;border-radius:999px;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap}
+.card{background:#fff;border:1px solid #E3E9E5;border-radius:12px;padding:12px}
+.btn{min-height:48px;border-radius:12px;font:600 16px 'Noto Sans Bengali',sans-serif;border:0;padding:0 16px}
+.f{background:#0B6B57;color:#fff}.o{border:2px solid #0B6B57;background:#fff;color:#0B6B57}.d{background:#DDE3DF;color:#7B8782}
+.fld{min-height:56px;border:1px solid #9AA8A1;border-radius:8px;background:#fff;padding:8px 12px;display:flex;flex-direction:column;justify-content:center}
+.fld.foc{border:2px solid #0B6B57;padding:7px 11px}
+h2{margin:0;font-size:18px;line-height:26px;font-weight:600}
+.t{font-size:14px;line-height:20px;color:#5D6B65}
+.b{font-size:16px;line-height:24px;font-weight:600}
+</style>
+</helmet>
+<div style="width:390px;height:1180px;box-sizing:border-box;background:#F6F8F6;font-family:'Noto Sans Bengali',sans-serif;color:#17211D;display:flex;flex-direction:column;position:relative">
+  <header style="padding:16px 16px 12px;background:#fff;border-bottom:1px solid #E3E9E5;display:flex;flex-direction:column;gap:12px"><div style="display:flex;align-items:center;gap:8px"><a href="#" aria-label="পেছনে" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;margin-left:-12px;color:#17211D"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M15 5l-7 7 7 7"/></svg></a><div style="display:flex;flex-direction:column"><h1 style="margin:0;font-size:18px;line-height:26px;font-weight:700">খাদ্য ভাণ্ডার</h1><span class="t">আপনার খামারের খাবার ও মজুদ</span></div></div></header>
+  <main style="flex:1;padding:16px;display:flex;flex-direction:column;gap:16px"><div style="display:flex;gap:10px;align-items:flex-start;padding:12px;background:#E6EEF8;border-radius:12px;color:#173F6E"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg><div style="display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:20px"><span>ভাণ্ডার সংরক্ষণ না করলে রেশন হিসাব হবে না। এখানের খাবার থেকেই রেশন বানানো হবে।</span></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn f" style="min-height:44px">নিজের আছে (৩)</button><button class="btn o" style="min-height:44px">কিনব (২)</button></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div class="card" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column"><b class="b">নেপিয়ার ঘাস</b><span class="t">কাঁচা ঘাস</span></div><span class="chip" style="background:#D8F3E8;color:#0B6B57"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12l5 5 9-10"/></svg>নিজের আছে</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="fld"><span style="font-size:12px;line-height:18px;color:#5D6B65">মজুদ (কেজি)</span><b class="b">১২০</b></div><div class="fld"><span style="font-size:12px;line-height:18px;color:#5D6B65">দাম (৳ প্রতি কেজি)</span><b class="b">২</b></div></div></div>
+<div class="card" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column"><b class="b">ধানের খড়</b><span class="t">শুকনো আঁশ</span></div><span class="chip" style="background:#D8F3E8;color:#0B6B57"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12l5 5 9-10"/></svg>নিজের আছে</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="fld"><span style="font-size:12px;line-height:18px;color:#5D6B65">মজুদ (কেজি)</span><b class="b">৮০</b></div><div class="fld"><span style="font-size:12px;line-height:18px;color:#5D6B65">দাম (৳ প্রতি কেজি)</span><b class="b">৬</b></div></div></div>
+<div class="card" style="display:flex;flex-direction:column;gap:10px;border:2px solid #0B6B57"><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column"><b class="b">গমের ভুসি</b><span class="t">দানাদার</span></div><span class="chip" style="background:#E6EEF8;color:#245B9E"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h3l2 12h10l2-9H7"/></svg>কিনব</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="fld"><span style="font-size:12px;line-height:18px;color:#5D6B65">মজুদ (কেজি)</span><b class="b">০</b></div><div class="fld foc"><span style="font-size:12px;line-height:18px;color:#0B6B57">দাম (৳ প্রতি কেজি)</span><b class="b">২৬</b></div></div><span class="t">দাম আপনার নিজের লেখা; বাজারদর বদলালে এখানে ঠিক করুন।</span></div>
+</div>
+<a href="#" style="min-height:48px;display:flex;align-items:center;gap:8px;color:#0B6B57;font-size:16px;font-weight:600;text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 5v14M5 12h14"/></svg>তালিকা থেকে খাবার যোগ করুন</a>
+<a href="#" style="min-height:48px;display:flex;align-items:center;gap:8px;color:#0B6B57;font-size:16px;font-weight:600;text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>নিজের খাবারের তথ্য দিন (তালিকায় নেই)</a></main>
+  <footer style="padding:12px 16px 20px;background:#fff;border-top:1px solid #E3E9E5;display:flex;flex-direction:column;gap:12px"><button class="btn f">ভাণ্ডার সংরক্ষণ করুন</button><span class="t" style="text-align:center">সংরক্ষণের পরে রেশন হিসাব করা যাবে</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

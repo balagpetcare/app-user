@@ -118,9 +118,21 @@ class MainActivity : FlutterActivity() {
     private var pendingPhoto: MethodChannel.Result? = null
     private val photoRequest = 4207
 
+    // Q5: true only on an unmetered Wi-Fi link, so the download queue can honour the Wi-Fi-only switch.
+    @Suppress("DEPRECATION")
+    private fun isOnWifi(): Boolean {
+        val manager = getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        val network = manager.activeNetwork ?: return false
+        val caps = manager.getNetworkCapabilities(network) ?: return false
+        if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
+        return caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         registerServiceVideoPreview(this, flutterEngine)
+        registerSystemShare(this, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pranidoctor/user_dev")
             .setMethodCallHandler { call, result ->
                 if (call.method != "host") result.notImplemented()
@@ -135,6 +147,24 @@ class MainActivity : FlutterActivity() {
             }
         callPermissions = CallMediaPermissions(this, flutterEngine.dartExecutor.binaryMessenger)
         serviceLocation = ServiceLocationChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pranidoctor/books_screen")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "wifiConnected") {
+                    result.success(isOnWifi())
+                    return@setMethodCallHandler
+                }
+                val flag = when (call.method) {
+                    "secure" -> android.view.WindowManager.LayoutParams.FLAG_SECURE
+                    "keepAwake" -> android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    else -> null
+                }
+                if (flag == null) {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                if (call.arguments as? Boolean == true) window.addFlags(flag) else window.clearFlags(flag)
+                result.success(null)
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pranidoctor/payment")
             .setMethodCallHandler { call, result ->
                 if (call.method == "checkout") {

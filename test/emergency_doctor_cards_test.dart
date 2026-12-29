@@ -111,14 +111,6 @@ void main() {
               find.text(language == AppLanguage.bengali ? 'বিড়াল' : 'Cat'),
             );
             await tester.pumpAndSettle();
-            final search = find.text(
-              language == AppLanguage.bengali
-                  ? 'প্রস্তুত ডাক্তার খুঁজুন'
-                  : 'Find available doctors',
-            );
-            await tester.ensureVisible(search);
-            await tester.tap(search);
-            await tester.pumpAndSettle();
             expect(find.text('Dr. Rahman'), findsOneWidget);
             if (const bool.fromEnvironment('PD_CAPTURE_VISUALS')) {
               await tester.runAsync(() async {

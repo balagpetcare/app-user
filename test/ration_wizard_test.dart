@@ -115,23 +115,32 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('গাভী'));
       await tester.pumpAndSettle();
-      for (var i = 0; i < 4; i++) {
-        if (i == 3) {
-          await tester.enterText(find.byType(TextFormField).first, '8');
-          await tester.pump();
-        }
-        await tester.tap(find.text('পরের ধাপ'));
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text('রেশন দেখুন'));
+      // Step 1 → 2 (animal → weight).
+      await tester.tap(find.text('পরের ধাপ'));
       await tester.pumpAndSettle();
-      expect(find.text('আপনার রেশন'), findsOneWidget);
-      expect(
-        calls.indexOf('PUT /feed/farm-list'),
-        lessThan(calls.indexOf('POST /feed/rations')),
-      );
-      await tester.ensureVisible(find.text('এই রেশনটি সংরক্ষণ করুন'));
-      await tester.tap(find.text('এই রেশনটি সংরক্ষণ করুন'));
+      // Step 2 → 3: the fixture weight is current.
+      await tester.tap(find.text('ওজন ঠিক আছে'));
+      await tester.pumpAndSettle();
+      // Step 3: a milking cow with 8 kg of milk.
+      await tester.ensureVisible(find.text('দুধ দিচ্ছে'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('দুধ দিচ্ছে'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '8');
+      await tester.pump();
+      await tester.tap(find.text('পরের ধাপ'));
+      await tester.pumpAndSettle();
+      // Step 4 → 5: the ticked feeds are the whole library.
+      await tester.tap(find.text('রেশন হিসাব করুন'));
+      await tester.pumpAndSettle();
+      expect(find.text('মাঝারি রেশন নিন'), findsOneWidget);
+      await tester.tap(find.text('মাঝারি রেশন নিন'));
+      await tester.pumpAndSettle();
+      expect(find.text('মাঝারি রেশন'), findsOneWidget);
+      // Calculating must not write the farm feed list (library pages only).
+      expect(calls, isNot(contains('PUT /feed/farm-list')));
+      await tester.ensureVisible(find.text('এই রেশন চালু করুন'));
+      await tester.tap(find.text('এই রেশন চালু করুন'));
       await tester.pumpAndSettle();
       expect(calls, contains('POST /feed/plan'));
       session.value = null;

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S05 Product list</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 1250px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S02-departments.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">ভিটামিন ও মিনারেল</h1><a href="S12-cart.html" aria-label="ঝুড়ি, ৩টি পণ্য" style="position: relative; width: 48px; height: 48px; color: #087F5B; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 9h18l-2 11H5zM8 9l3-6M16 9l-3-6"></path></svg><span style="position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; border-radius: 10px; background: #EABF42; color: #2B2100; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center">৩</span></a></header>
+<div style="background: #ffffff; padding: 12px 16px; display: flex; gap: 8px; border-bottom: 1px solid #DDE6E1"><a href="S06-filters.html" style="height: 46px; border: 1px solid #A9BDB3; border-radius: 12px; background: #ffffff; color: #16231D; font-size: 14px; font-weight: 600; padding: 0 14px; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>ছাঁকনি <span style="min-width: 20px; height: 20px; border-radius: 10px; background: #087F5B; color: #ffffff; font-size: 12px; line-height: 20px; text-align: center">২</span></a><button onClick="{{sort}}" style="height: 46px; border: 1px solid #A9BDB3; border-radius: 12px; background: #ffffff; color: #16231D; font-size: 14px; font-weight: 600; padding: 0 14px; display: flex; align-items: center; gap: 8px; flex: 1; justify-content: center; font-family: inherit">{{sortName}}</button></div>
+<div style="padding: 12px 16px 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><sc-for list="{{chips}}" as="c" hint-placeholder-count="2"><button onClick="{{c.del}}" aria-label="{{c.l}}" style="min-height: 44px; border: 0; border-radius: 12px; background: #DDEFE6; color: #064E3B; font: inherit; font-size: 14px; font-weight: 600; padding: 0 12px; display: flex; align-items: center; gap: 6px">{{c.n}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-for><span style="margin-left: auto; font-size: 14px; color: #52635B">{{count}}টি পণ্য</span></div>
+<div style="padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 12px"><sc-for list="{{items}}" as="p" hint-placeholder-count="6"><article style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; display: flex; overflow: hidden"><a href="{{p.href}}" aria-label="{{p.name}}" style="width: 108px; flex: none; background: #E8F2ED; display: flex; flex-direction: column; justify-content: flex-end"><span style="align-self: center"><dc-import name="Pack" kind="{{p.kind}}" c="{{p.c}}" d="{{p.d}}" s="86" hint-size="86px,86px"></dc-import></span><div style="height: 8px; background: #B98B54; border-bottom: 3px solid #94693A"></div></a>
+<div style="flex: 1; min-width: 0; padding: 10px 12px 12px 14px; display: flex; flex-direction: column; gap: 3px"><div style="display: flex; gap: 4px"><a href="{{p.href}}" style="flex: 1; min-width: 0; color: #16231D; font-weight: 600; font-size: 16px; line-height: 1.4">{{p.name}}</a><button aria-label="{{p.wl}}" aria-pressed="{{p.w}}" onClick="{{p.fav}}" style="width: 44px; height: 44px; margin: -8px -10px -8px 0; border: 0; background: none; padding: 0; color: {{p.wc}}; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="{{p.wf}}" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20s-8-5-8-11a4.500 4.500 0 0 1 8-2.500A4.500 4.500 0 0 1 20 9c0 6-8 11-8 11z"></path></svg></button></div>
+<span style="font-size: 14px; color: #52635B; display: flex; align-items: center; gap: 5px; flex-wrap: wrap">{{p.pack}} · <svg width="16" height="16" viewBox="0 0 24 24" fill="#B87A00" aria-hidden="true" style="flex: none"><path d="M12 2l3 7 7 .6-5.300 4.700 1.600 7.200L12 17.700 5.700 21.500l1.600-7.200L2 9.600 9 9z"></path></svg> {{p.star}}</span><sc-if value="{{p.rx}}" hint-placeholder-val="{{ false }}"><span><span style="display: inline-flex; align-items: center; gap: 4px; background: #E6EEF8; color: #1F4E8C; font-size: 13px; font-weight: 600; line-height: 26px; padding: 0 9px; border-radius: 8px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 4h5a4 4 0 0 1 0 8H7zM7 4v14M12 12l7 8M19 12l-7 8"></path></svg>প্রেসক্রিপশন লাগবে</span></span></sc-if>
+<div style="margin-top: auto; padding-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px"><span><b style="font-size: 18px; font-weight: 700; display: block; line-height: 1.3">৳ {{p.priceT}}</b><span style="font-size: 13px; font-weight: 600; color: {{p.tc}}">{{p.cmp}}</span></span><a href="{{p.href}}" style="height: 44px; padding: 0 14px; border-radius: 12px; border: 2px solid #087F5B; box-sizing: border-box; font-weight: 700; display: flex; align-items: center">{{p.btn}}</a></div></div></article></sc-for></div><div style="margin-top: auto"><dc-import name="Nav" on="shop" hint-size="390px,84px"></dc-import></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { s: 0, w: { 2: true }, ch: ['গরু', 'মজুদ আছে'] };
+renderVals() { const s = this.state;
+let L = [
+{ id: 1, name: 'ক্যালসিয়াম সিরাপ', pack: '৪টি মাপ', price: 420, o: 450, star: '৪.৬', kind: 'bottle', c: '#087F5B', d: '#064E3B' },
+{ id: 2, name: 'মিনারেল মিক্স', pack: '১ কেজি', price: 310, o: 330, star: '৪.৪', kind: 'tub', c: '#C2572B', d: '#8E3B19' },
+{ id: 3, name: 'ভিটামিন ইনজেকশন', pack: '১০০ মিলি', price: 260, o: 275, star: '৪.৭', kind: 'vial', c: '#C2572B', d: '#8E3B19', rx: true },
+{ id: 4, name: 'ইলেক্ট্রোলাইট পাউডার', pack: '৫০০ গ্রাম', price: 190, o: 180, star: '৪.৩', kind: 'box', c: '#2F6FB0', d: '#1F4E8C' },
+{ id: 5, name: 'লিভার টনিক', pack: '২টি মাপ', price: 380, o: 380, star: '৪.৫', kind: 'bottle', c: '#C2572B', d: '#8E3B19' },
+{ id: 6, name: 'লবণের চাকা', pack: '২ কেজি', price: 150, o: 165, star: '৪.২', kind: 'sack', c: '#5B7FA6', d: '#3D5C80' }];
+if (s.s === 1) L.sort((a, b) => a.price - b.price); if (s.s === 2) L.sort((a, b) => (b.o - b.price) - (a.o - a.price));
+return { count: bn(L.length), sortName: ['সাজানো: জনপ্রিয়', 'সাজানো: কম দাম আগে', 'সাজানো: বেশি সাশ্রয় আগে'][s.s], sort: () => this.setState({ s: (s.s + 1) % 3 }),
+chips: s.ch.map((n) => ({ n, l: n + ' ছাঁকনি বাদ দিন', del: () => this.setState({ ch: s.ch.filter((x) => x !== n) }) })),
+items: L.map((p) => { const w = !!s.w[p.id], df = p.o - p.price; return { ...p, rx: !!p.rx, w, wl: w ? 'পছন্দ থেকে বাদ দিন' : 'পছন্দে রাখুন', wc: w ? '#B23A48' : '#52635B', wf: w ? '#B23A48' : 'none', fav: () => this.setState({ w: { ...s.w, [p.id]: !w } }), priceT: bn(p.price), href: p.rx ? 'S10-medicine-detail.html' : 'S07-product-detail.html', btn: p.rx ? 'দেখুন' : 'কিনুন', tc: df > 0 ? '#087F5B' : '#52635B', cmp: df > 0 ? 'অন্য সাইটের চেয়ে ৳ ' + bn(df) + ' কম' : df < 0 ? 'অন্য সাইটে ৳ ' + bn(-df) + ' কম' : 'অন্য সাইটেও একই' }; }) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

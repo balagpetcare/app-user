@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Q12: Android 12 and newer. Same rule as backup_rules.xml: only the books folder and the book
+     keys are excluded, for both cloud backup and device-to-device transfer. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="books" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+        <exclude domain="file" path="datastore/FlutterSecureStorage.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="books" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+        <exclude domain="file" path="datastore/FlutterSecureStorage.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

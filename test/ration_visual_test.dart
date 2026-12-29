@@ -114,7 +114,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('আপনার রেশন'), findsOneWidget);
+          expect(find.text('মাঝারি রেশন'), findsOneWidget);
           expect(tester.takeException(), isNull);
           if (capture) {
             final boundary =

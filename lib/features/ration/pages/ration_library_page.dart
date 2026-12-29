@@ -24,6 +24,7 @@ class _RationLibraryPageState extends State<RationLibraryPage> {
   late final custom = [...widget.controller.customFeeds];
   String search = '';
   bool saving = false;
+  bool showOwn = true;
   String get ownerName => widget.controller.userId() ?? '';
   late final owner = ownerName;
   String tr(String bn, String en) => widget.tr(bn, en);
@@ -296,11 +297,10 @@ class _RationLibraryPageState extends State<RationLibraryPage> {
             search.toLowerCase(),
           ),
         )
+        .where((f) => showOwn ? own.contains(f.code) : !own.contains(f.code))
         .toList();
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('খামারের খাদ্য-ভাণ্ডার', 'Farm feed library')),
-      ),
+      appBar: AppBar(title: Text(tr('খাদ্য-ভাণ্ডার', 'Feed library'))),
       body: SafeArea(
         child: Column(
           children: [
@@ -318,6 +318,50 @@ class _RationLibraryPageState extends State<RationLibraryPage> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
+                  RationNoticeBar(
+                    tr(
+                      'ভাণ্ডার সংরক্ষণ না করলে রেশন হিসাব হবে না। এখানের খাবার থেকেই রেশন বানানো হবে।',
+                      'Save your library before calculating. Rations use feeds from this library.',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: RationButton(
+                          '${tr('নিজের আছে', 'Own stock')} (${own.length})',
+                          onPressed: () => setState(() => showOwn = true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: RationButton(
+                          '${tr('কিনব', 'Buy')} (${selected.length - own.length})',
+                          kind: showOwn
+                              ? RationButtonKind.outline
+                              : RationButtonKind.primary,
+                          onPressed: () => setState(() => showOwn = false),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (feeds.isEmpty)
+                    RationStateCard(
+                      title: search.isNotEmpty
+                          ? tr('খাবার পাওয়া যায়নি', 'No feeds found')
+                          : tr(
+                              'এই তালিকায় খাবার নেই',
+                              'No feeds in this list',
+                            ),
+                      message: tr(
+                        'অন্য তালিকা দেখুন অথবা খোঁজ বদলান।',
+                        'View the other list or change your search.',
+                      ),
+                      icon: Icons.info_outline,
+                      action: () => setState(() => showOwn = !showOwn),
+                      actionLabel: tr('অন্য তালিকা দেখুন', 'View other list'),
+                    ),
                   for (final f in feeds) ...[
                     RationCard(
                       selected: selected.contains(f.code),
@@ -329,7 +373,7 @@ class _RationLibraryPageState extends State<RationLibraryPage> {
                             title: Text(
                               f.label(tr('বাংলা', 'English') == 'বাংলা'),
                             ),
-                            subtitle: Text(f.group ?? ''),
+                            subtitle: Text(feedGroupLabel(f.group)),
                             onChanged: (v) => setState(() {
                               if (v == true) {
                                 selected.add(f.code);
@@ -396,4 +440,17 @@ class _RationLibraryPageState extends State<RationLibraryPage> {
       ),
     );
   }
+
+  String feedGroupLabel(String? group) => switch (group) {
+    'GREEN_FODDER' => tr('কাঁচা ঘাস', 'Green fodder'),
+    'SILAGE' => tr('সাইলেজ', 'Silage'),
+    'DRY_ROUGHAGE' => tr('শুকনো আঁশ', 'Dry roughage'),
+    'ENERGY_CONCENTRATE' => tr('শক্তির দানাদার', 'Energy concentrate'),
+    'PROTEIN_CONCENTRATE' => tr('প্রোটিনের দানাদার', 'Protein concentrate'),
+    'BYPRODUCT' => tr('উপজাত খাবার', 'Byproduct'),
+    'COMPOUND_FEED' => tr('কোম্পানির খাবার', 'Commercial feed'),
+    'MINERAL' => tr('খনিজ', 'Mineral'),
+    'ADDITIVE' => tr('সংযোজন', 'Additive'),
+    _ => tr('অন্যান্য খাবার', 'Other feed'),
+  };
 }

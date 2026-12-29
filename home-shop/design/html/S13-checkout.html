@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S13 Checkout</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 960px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S12-cart.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">অর্ডার নিশ্চিত করুন</h1><span style="width: 48px"></span></header>
+<div style="padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 24px">
+<section style="display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 17px; font-weight: 700; ">কোথায় পৌঁছাবে?</h2>
+<div style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: center"><span style="color: #087F5B; display: flex"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg></span><div style="flex: 1"><b style="font-weight: 600">গোপালগঞ্জ সদর</b><p style="margin: 0; font-size: 14px; color: #52635B">[ইউনিয়ন], [গ্রাম]</p></div><a href="S14-addresses.html" style="font-weight: 700; padding: 12px 0">বদলান</a></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="h" style="font-weight: 600; font-size: 14px">বাড়ি চেনার উপায়</label><input id="h" type="text" placeholder="যেমন: বাজারের পাশে, মসজিদের পেছনে" style="height: 50px; box-sizing: border-box; border: 1px solid #A9BDB3; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 16px; color: #16231D; background: #ffffff; width: 100%"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="p" style="font-weight: 600; font-size: 14px">মোবাইল নম্বর</label><input id="p" type="tel" placeholder="০১XXXXXXXXX" style="height: 50px; box-sizing: border-box; border: 1px solid #A9BDB3; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 16px; color: #16231D; background: #ffffff; width: 100%"></div></section>
+<section role="radiogroup" aria-label="টাকা দেওয়ার উপায়" style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700; ">টাকা কীভাবে দেবেন?</h2>
+<sc-for list="{{pays}}" as="y" hint-placeholder-count="3"><label style="background: {{y.bg}}; border: 2px solid {{y.bd}}; border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; cursor: pointer"><input type="radio" name="pay" checked="{{y.on}}" onChange="{{y.pick}}" style="width: 22px; height: 22px; margin: 0; accent-color: #087F5B; flex: none"><span><b style="font-weight: 600; display: block">{{y.name}}</b><span style="font-size: 14px; color: #52635B">{{y.sub}}</span></span></label></sc-for></section>
+<section style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: space-between"><span>৪টি পণ্য</span><span>৳ ১,৬৩০</span></div><div style="display: flex; justify-content: space-between"><span>পৌঁছে দেওয়ার খরচ</span><span>৳ ৬০</span></div><div style="display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; border-top: 1px solid #DDE6E1; padding-top: 10px"><span>মোট</span><span>৳ ১,৬৯০</span></div></section>
+</div><div style="margin-top: auto; background: #ffffff; border-top: 1px solid #DDE6E1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px"><a href="S15-order-tracking.html" style="height: 52px; border-radius: 14px; background: #087F5B; color: #ffffff; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px">{{btn}}</a></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { p: 0 };
+renderVals() { const s = this.state;
+const P = [['পণ্য হাতে পেয়ে নগদ টাকা', 'ডেলিভারির সময় দেবেন', 'অর্ডার দিন'], ['এখনই অনলাইনে', 'মোবাইল ব্যাংকিং বা কার্ড', '৳ ১,৬৯০ দিন'], ['ওয়ালেট থেকে', 'ওয়ালেটে যথেষ্ট টাকা থাকলে', 'ওয়ালেট থেকে দিন']];
+return { btn: P[s.p][2], pays: P.map(([name, sub], i) => ({ name, sub, on: s.p === i, bd: s.p === i ? '#087F5B' : '#DDE6E1', bg: s.p === i ? '#EAF5F0' : '#ffffff', pick: () => this.setState({ p: i }) })) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

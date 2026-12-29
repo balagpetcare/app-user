@@ -35,6 +35,15 @@ dependencies:
   flutter_secure_storage: 9.2.4
   material_ui: ^1.14.0
   shared_preferences: ^2.5.6
+  flutter_riverpod: 2.6.1
+  # বইঘর (E1, F1): PDF pages on screen, AES-256-GCM and SHA-256 for the encrypted package,
+  # and the app's own private files folder.
+  pdfrx: 3.8.2
+  pointycastle: 4.0.0
+  path_provider: 2.1.7
+  # Community course lessons are HLS (`playlistUrl`); the app had no video
+  # player, so the video_player plugin is added (allowed by the task rules).
+  video_player: ^2.13.0
 
 dev_dependencies:
   flutter_test:
@@ -65,7 +74,11 @@ flutter:
     - assets/images/home/hero_farm_vet.png
     - assets/images/home/promo_vaccination.png
     - assets/images/home/emergency_vet.png
+    - assets/images/home/seba_video_call.png
+    - assets/images/home/seba_ai_breeding.png
+    - assets/images/home/seba_home_visit.png
     - assets/images/animals/
+    - assets/images/shop/departments/
     - assets/fonts/NotoSansBengali.ttf
 
   fonts:

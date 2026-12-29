@@ -116,14 +116,6 @@ void main() {
             await tester.ensureVisible(cat);
             await tester.tap(cat);
             await tester.pumpAndSettle();
-            await tester.tap(
-              find.text(
-                language == AppLanguage.bengali
-                    ? 'প্রস্তুত ডাক্তার খুঁজুন'
-                    : 'Find available doctors',
-              ),
-            );
-            await tester.pumpAndSettle();
             expect(find.text('Dr. Samira'), findsOneWidget);
             expect(tester.takeException(), isNull);
             if (Platform.environment['PD_CAPTURE_VISUALS'] == '1') {
@@ -186,6 +178,12 @@ void main() {
                   };
                 }
                 if (path.endsWith('/wallet')) return {'balanceBdt': 900};
+                if (path == '/animals') {
+                  return {
+                    'ok': true,
+                    'data': {'animals': <Object>[]},
+                  };
+                }
                 if (path == '/api/telemed/instant/requests') {
                   submitted = body;
                   return {'consultationId': 'c1', 'status': 'AWAITING_DOCTOR'};
@@ -232,6 +230,15 @@ void main() {
               ),
             );
             await tester.pumpAndSettle();
+            await tester.runAsync(() async {
+              await precacheImage(
+                const AssetImage(
+                  'assets/images/animals/category_cat_photo.webp',
+                ),
+                key.currentContext!,
+              );
+            });
+            await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
             await expectLater(
               find.byKey(key),
@@ -256,13 +263,28 @@ void main() {
                 image.dispose();
               });
             }
-            final button = find.text(
+            final start = find.textContaining(
               language == AppLanguage.bengali
-                  ? 'ওয়ালেট দিয়ে বুক করুন'
-                  : 'Book with wallet',
+                  ? 'জরুরি কল শুরু করুন'
+                  : 'Start urgent call',
             );
-            await tester.ensureVisible(button);
-            await tester.tap(button);
+            await tester.ensureVisible(start);
+            await tester.tap(start);
+            await tester.pumpAndSettle();
+            final boxes = find.byType(Checkbox);
+            for (var i = 0; i < boxes.evaluate().length; i++) {
+              final box = boxes.at(i);
+              await tester.ensureVisible(box);
+              await tester.pumpAndSettle();
+              await tester.tap(box);
+              await tester.pump();
+            }
+            await tester.pumpAndSettle();
+            await tester.tap(
+              find.textContaining(
+                language == AppLanguage.bengali ? 'পরিশোধ করুন' : 'Pay ৳',
+              ),
+            );
             await tester.pumpAndSettle();
             expect(submitted, containsPair('payWith', 'WALLET'));
             expect(submitted, containsPair('animalSpeciesCode', 'CAT'));

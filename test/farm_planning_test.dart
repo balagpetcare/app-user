@@ -89,7 +89,7 @@ class PlanningFixture extends AuthApi {
         ],
       };
     }
-    if (p == '/site')
+    if (p == '/site') {
       return {
         'site': {
           'id': 'site-1',
@@ -101,12 +101,14 @@ class PlanningFixture extends AuthApi {
           {'id': 'section-1', 'name': 'দুগ্ধ বিভাগ'},
         ],
       };
+    }
     if (p == '/farm-ops/my-farms') return {'farms': []};
-    if (p == '/animal-identifiers/search')
+    if (p == '/animal-identifiers/search') {
       return {
         'animalIds': ['animal-1'],
       };
-    if (p.endsWith('/profile') && p.contains('/animals/'))
+    }
+    if (p.endsWith('/profile') && p.contains('/animals/')) {
       return {
         'role': role,
         'animal': animal,
@@ -145,6 +147,7 @@ class PlanningFixture extends AuthApi {
         ],
         'reproductionEvents': [],
       };
+    }
     switch (p.split('/').last) {
       case 'dashboard':
         return {
@@ -229,10 +232,11 @@ class PlanningFixture extends AuthApi {
         ],
       };
     }
-    if (path == '/animals')
+    if (path == '/animals') {
       return {
         'animals': [animal],
       };
+    }
     throw StateError(path);
   }
 }

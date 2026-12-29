@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S03 Shop for one animal</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 980px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S01-shop-home.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">বিড়ালের দোকান</h1><a href="S12-cart.html" aria-label="ঝুড়ি, ৩টি পণ্য" style="position: relative; width: 48px; height: 48px; color: #087F5B; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 9h18l-2 11H5zM8 9l3-6M16 9l-3-6"></path></svg><span style="position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; border-radius: 10px; background: #EABF42; color: #2B2100; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center">৩</span></a></header>
+<div style="background: #E9E4DC; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 0 0 16px; height: 160px; overflow: hidden"><div style="align-self: center; width: 190px"><p style="margin: 0; font-size: 21px; line-height: 1.4; font-weight: 700">বিড়ালের যা যা লাগে, এক জায়গায়</p></div><img src="assets/img/cat.jpg" alt="কমলা রঙের বিড়াল" style="width: 176px; height: 160px; object-fit: cover; mix-blend-mode: multiply"></div>
+<section style="padding: 20px 16px 0"><h2 style="margin: 0; font-size: 17px; font-weight: 700; margin-bottom: 12px">কী খুঁজছেন?</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{cats}}" as="k" hint-placeholder-count="6"><a href="{{k.href}}" style="background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; color: #16231D; padding: 14px 8px 0 14px; height: 116px; box-sizing: border-box; display: flex; justify-content: space-between; overflow: hidden"><span style="font-weight: 600; line-height: 1.4; min-width: 0">{{k.name}}</span><span style="align-self: flex-end"><dc-import name="Pack" kind="{{k.kind}}" c="{{k.c}}" d="{{k.d}}" s="70" hint-size="70px,70px"></dc-import></span></a></sc-for>
+</div></section>
+<section style="margin: 24px 16px; background: #ffffff; border: 1px solid #DDE6E1; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 44px; height: 44px; border-radius: 12px; background: #DDEFE6; color: #064E3B; display: flex; align-items: center; justify-content: center; flex: none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="7" r="4"></circle><path d="M4 21v-1c0-5 3-7 8-7s8 2 8 7v1"></path></svg></span><div><b style="font-weight: 600">বিড়াল অসুস্থ? আগে ডাক্তার দেখান</b><p style="margin: 2px 0 0; font-size: 14px; color: #52635B">ডাক্তার প্রেসক্রিপশন দিলে ওষুধ এখান থেকেই কিনতে পারবেন।</p></div></div><a href="S10-medicine-detail.html" style="height: 52px; border-radius: 14px; border: 2px solid #087F5B; box-sizing: border-box; background: #ffffff; color: #087F5B; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px">পোষা প্রাণীর ডাক্তার খুঁজুন</a></section>
+<div style="margin-top: auto"><dc-import name="Nav" hint-size="390px,84px"></dc-import></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+renderVals() { return { cats: [
+{ name: 'শুকনো খাবার', kind: 'bag', c: '#D9762B', d: '#A9541A', href: 'S05-product-list.html' },
+{ name: 'ভেজা খাবার', kind: 'tub', c: '#B23A48', d: '#82242F', href: 'S05-product-list.html' },
+{ name: 'লিটার বা বালু', kind: 'bag', c: '#5B7FA6', d: '#3D5C80', href: 'S05-product-list.html' },
+{ name: 'লোমের যত্ন', kind: 'brush', c: '#2F6FB0', d: '#1F4E8C', href: 'S05-product-list.html' },
+{ name: 'কলার ও বেল্ট', kind: 'collar', c: '#B23A48', d: '#82242F', href: 'S05-product-list.html' },
+{ name: 'ওষুধ', kind: 'vial', c: '#087F5B', d: '#064E3B', href: 'S05-product-list.html' }] }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>

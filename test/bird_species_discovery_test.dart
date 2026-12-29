@@ -369,18 +369,17 @@ void main() {
                 return {
                   'ok': true,
                   'data': {
-                    'doctors': [
+                    'items': [
                       {
                         'doctorId': 'd1',
+                        'offeringId': 'o1',
                         'name': 'Dr. Rahman',
-                        'modes': [
-                          {'mode': 'ONLINE_CONSULTATION', 'items': []},
-                          if (body?['areaId'] != null)
-                            {'mode': 'HOME_VISIT', 'items': []},
-                        ],
+                        'title': bn ? 'অনলাইন পরামর্শ' : 'Online consultation',
+                        'priceBdt': '300.00',
+                        'onlineAvailable': true,
                       },
                     ],
-                    'locationRequiredForHome': true,
+                    'suggestedDoctors': <Object?>[],
                   },
                 };
               }
@@ -469,9 +468,12 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           expect(query, containsPair('species', 'bird_blue_gold_macaw'));
-          expect(query, containsPair('view', 'PROVIDERS'));
+          expect(query, containsPair('mode', 'ONLINE_CONSULTATION'));
           expect(find.text('Dr. Rahman'), findsOneWidget);
-          expect(find.text(bn ? 'বাসায় ডাক্তার' : 'Home visit'), findsNothing);
+          expect(
+            find.text(bn ? 'হোম ভিজিট' : 'Home visit'),
+            findsOneWidget,
+          );
           await expectLater(
             find.byKey(boundary),
             matchesGoldenFile(
@@ -479,10 +481,11 @@ void main() {
             ),
           );
           if (width == 393 && brightness == Brightness.light && bn) {
-            final location = find.text('হোম ভিজিটের জন্য অবস্থান দিন');
-            await tester.ensureVisible(location);
-            await tester.tap(location);
+            final homeVisit = find.text('হোম ভিজিট');
+            await tester.ensureVisible(homeVisit);
+            await tester.tap(homeVisit);
             await tester.pumpAndSettle();
+            // Selecting the home visit segment opens the area picker directly.
             await tester.enterText(find.byType(TextField), 'ঢাকা');
             await tester.tap(find.text('খুঁজুন'));
             await tester.pumpAndSettle();
@@ -500,7 +503,7 @@ void main() {
             expect(query, containsPair('lat', 23.8));
             expect(query, containsPair('lng', 90.4));
             expect(find.text('Dr. Rahman'), findsOneWidget);
-            expect(find.text('বাসায় ডাক্তার'), findsOneWidget);
+            expect(find.text('হোম ভিজিট'), findsOneWidget);
             await expectLater(
               find.byKey(boundary),
               matchesGoldenFile(
@@ -508,15 +511,17 @@ void main() {
               ),
             );
           }
-          final online = find.text(
-            bn ? 'অনলাইন পরামর্শ' : 'Online consultation',
-          );
-          await tester.ensureVisible(online);
-          await tester.tap(online);
+          // English uses the same label for the segment and the mock offering;
+          // select the segment shown first.
+          final onlineSegment = find
+              .text(bn ? 'অনলাইন কনসালটেশন' : 'Online consultation')
+              .first;
+          await tester.ensureVisible(onlineSegment);
+          await tester.tap(onlineSegment);
           await tester.pumpAndSettle();
-          expect(find.text('Dr. Rahman'), findsNothing);
-          await tester.pageBack();
-          await tester.pumpAndSettle();
+          expect(find.text('Dr. Rahman'), findsOneWidget);
+          // The care-type screen keeps both segments; going back once returns to
+          // the bird-species list.
           await tester.pageBack();
           await tester.pumpAndSettle();
           expect(

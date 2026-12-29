@@ -121,7 +121,11 @@ class _RegistryScreenState extends State<RegistryScreen> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => widget.farms
-            ? RegistryDetails(controller: widget.controller, farms: true, item: item)
+            ? RegistryDetails(
+                controller: widget.controller,
+                farms: true,
+                item: item,
+              )
             : AnimalProfileScreen(
                 controller: widget.controller,
                 animalId: item['id'] as String,
@@ -133,27 +137,44 @@ class _RegistryScreenState extends State<RegistryScreen> {
   }
 
   Future<void> searchAnimals() async {
-    final form = await _planForm(context, widget.controller,
-      tr('প্রাণী খুঁজুন', 'Find animal'), [
-        _PlanField('value', tr('নাম বা পরিচয় নম্বর', 'Name or identifier'),
-          initial: search, required: true),
-      ]);
+    final form = await _planForm(
+      context,
+      widget.controller,
+      tr('প্রাণী খুঁজুন', 'Find animal'),
+      [
+        _PlanField(
+          'value',
+          tr('নাম বা পরিচয় নম্বর', 'Name or identifier'),
+          initial: search,
+          required: true,
+        ),
+      ],
+    );
     if (form == null || !mounted) return;
     final value = form['value']!;
     final owner = widget.controller.user?.id;
     try {
-      final result = await widget.controller.authApi.planningRequest('GET',
-        '/animal-identifiers/search?value=${Uri.encodeQueryComponent(value)}');
+      final result = await widget.controller.authApi.planningRequest(
+        'GET',
+        '/animal-identifiers/search?value=${Uri.encodeQueryComponent(value)}',
+      );
       if (!mounted || owner != widget.controller.user?.id) return;
       setState(() {
         search = value;
-        identifierMatches = (result['animalIds'] as List? ?? []).map((v) => v.toString()).toSet();
+        identifierMatches = (result['animalIds'] as List? ?? [])
+            .map((v) => v.toString())
+            .toSet();
       });
     } catch (error) {
       await widget.controller.expireSessionFor(owner, error);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(tr('পরিচয় নম্বর খোঁজা যায়নি।', 'Could not search identifiers.'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('পরিচয় নম্বর খোঁজা যায়নি।', 'Could not search identifiers.'),
+          ),
+        ),
+      );
     }
   }
 
@@ -161,11 +182,14 @@ class _RegistryScreenState extends State<RegistryScreen> {
   Widget build(BuildContext context) {
     final user = widget.controller.user;
     final query = search.toLowerCase();
-    final visibleItems = query.isEmpty ? items : items.where((item) {
-      return identifierMatches.contains(item['id']) ||
-          [item['name'], item['tagNumber'], item['id']].any(
-            (v) => v?.toString().toLowerCase().contains(query) ?? false);
-    }).toList();
+    final visibleItems = query.isEmpty
+        ? items
+        : items.where((item) {
+            return identifierMatches.contains(item['id']) ||
+                [item['name'], item['tagNumber'], item['id']].any(
+                  (v) => v?.toString().toLowerCase().contains(query) ?? false,
+                );
+          }).toList();
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: _DashboardScroll(
@@ -224,14 +248,24 @@ class _RegistryScreenState extends State<RegistryScreen> {
             ),
             if (!widget.farms) ...[
               const SizedBox(height: 8),
-              Wrap(spacing: 8, children: [
-                OutlinedButton.icon(onPressed: searchAnimals, icon: const Icon(Icons.search),
-                  label: Text(tr('প্রাণী খুঁজুন', 'Find animal'))),
-                if (search.isNotEmpty) TextButton(onPressed: () => setState(() {
-                  search = '';
-                  identifierMatches = {};
-                }), child: Text(tr('খোঁজা মুছুন', 'Clear search'))),
-              ]),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: searchAnimals,
+                    icon: const Icon(Icons.search),
+                    label: Text(tr('প্রাণী খুঁজুন', 'Find animal')),
+                  ),
+                  if (search.isNotEmpty)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        search = '';
+                        identifierMatches = {};
+                      }),
+                      child: Text(tr('খোঁজা মুছুন', 'Clear search')),
+                    ),
+                ],
+              ),
               if (search.isNotEmpty) Text(search),
             ],
             const SizedBox(height: 20),
@@ -390,12 +424,21 @@ class RegistryForm extends StatefulWidget {
     required this.farms,
     this.farmId,
     this.asRequest = false,
+    this.onCreated,
     super.key,
   });
   final AppController controller;
   final bool farms;
   final String? farmId;
   final bool asRequest;
+
+  /// Runs after the record is saved and before the form closes.
+  final Future<void> Function(
+    BuildContext context,
+    String id,
+    String speciesCode,
+  )?
+  onCreated;
   @override
   State<RegistryForm> createState() => _RegistryFormState();
 }
@@ -444,7 +487,8 @@ class _RegistryFormState extends State<RegistryForm> {
       final data = await api.registryGet(path);
       final values = _registryList(data[widget.farms ? 'types' : 'species']);
       final site = !widget.farms && widget.farmId == null
-          ? await api.planningRequest('GET', '/site') : <String, dynamic>{};
+          ? await api.planningRequest('GET', '/site')
+          : <String, dynamic>{};
       if (mounted) {
         setState(() {
           catalog = values;
@@ -592,7 +636,8 @@ class _RegistryFormState extends State<RegistryForm> {
           'speciesCode': selected!['code'],
           'sex': sex,
           'photos': photoData,
-          if (selected!['kind'] != 'PET' && (widget.farmId ?? sectionId) != null)
+          if (selected!['kind'] != 'PET' &&
+              (widget.farmId ?? sectionId) != null)
             'farmId': widget.farmId ?? sectionId,
           if (breed != null) 'breedCode': breed,
           if (name.text.trim().isNotEmpty) 'name': name.text.trim(),
@@ -601,10 +646,25 @@ class _RegistryFormState extends State<RegistryForm> {
         };
       }
       if (widget.asRequest && widget.farmId != null) {
-        await api.planningRequest('POST', _planPath(widget.farmId!, 'requests'),
-          body: {'kind': 'ANIMAL_CREATE', 'payload': body});
+        await api.planningRequest(
+          'POST',
+          _planPath(widget.farmId!, 'requests'),
+          body: {'kind': 'ANIMAL_CREATE', 'payload': body},
+        );
       } else {
-        await api.createRegistryRecord(widget.farms ? 'farms' : 'animals', body);
+        final created = await api.createRegistryRecord(
+          widget.farms ? 'farms' : 'animals',
+          body,
+        );
+        final row = created['animal'];
+        final id = row is Map ? row['id']?.toString() ?? '' : '';
+        if (widget.onCreated != null && id.isNotEmpty && mounted) {
+          await widget.onCreated!(
+            context,
+            id,
+            selected!['code']?.toString() ?? '',
+          );
+        }
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -721,13 +781,22 @@ class _RegistryFormState extends State<RegistryForm> {
               ),
             ],
             const SizedBox(height: 12),
-            if (!widget.farms && widget.farmId == null && selected?['kind'] == 'LARGE' && sections.isNotEmpty) ...[
+            if (!widget.farms &&
+                widget.farmId == null &&
+                selected?['kind'] == 'LARGE' &&
+                sections.isNotEmpty) ...[
               DropdownButtonFormField<String>(
-                initialValue: sectionId, isExpanded: true,
-                decoration: InputDecoration(labelText: tr('খামারের বিভাগ', 'Farm section')),
+                initialValue: sectionId,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: tr('খামারের বিভাগ', 'Farm section'),
+                ),
                 items: [
-                  for (final s in sections) DropdownMenuItem(value: s['id'] as String,
-                    child: Text(_planText(s['name']))),
+                  for (final s in sections)
+                    DropdownMenuItem(
+                      value: s['id'] as String,
+                      child: Text(_planText(s['name'])),
+                    ),
                 ],
                 onChanged: busy ? null : (v) => setState(() => sectionId = v),
               ),

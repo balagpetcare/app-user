@@ -209,15 +209,17 @@ void main() {
             if (state == 'wizard') {
               await tester.tap(find.text('টেস্ট গাভী ১'));
               await tester.pumpAndSettle();
-              for (var i = 0; i < 4; i++) {
-                if (i == 3) {
-                  await tester.enterText(find.byType(TextFormField).first, '8');
-                  await tester.pump();
-                }
-                await tester.tap(find.text('পরের ধাপ'));
-                await tester.pumpAndSettle();
-              }
-              expect(find.textContaining('কাঁচা ঘাস ও সাইলেজ'), findsWidgets);
+              await tester.tap(find.text('পরের ধাপ'));
+              await tester.pumpAndSettle();
+              await tester.tap(find.text('ওজন ঠিক আছে'));
+              await tester.pumpAndSettle();
+              await tester.ensureVisible(find.text('মোটাতাজা করছি'));
+              await tester.pumpAndSettle();
+              await tester.tap(find.text('মোটাতাজা করছি'));
+              await tester.pumpAndSettle();
+              await tester.tap(find.text('পরের ধাপ'));
+              await tester.pumpAndSettle();
+              expect(find.text('খাদ্য-ভাণ্ডার খালি'), findsOneWidget);
             }
             expect(tester.takeException(), isNull);
             await capture(

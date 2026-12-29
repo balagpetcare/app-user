@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Q12: Android 11 and older. Only the downloaded book packages and the book keys are left out of
+     backup; everything else in the app is backed up as before. Book packages live in
+     files/books (application support dir). Book keys live in FlutterSecureStorage. -->
+<full-backup-content>
+    <exclude domain="file" path="books" />
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    <exclude domain="file" path="datastore/FlutterSecureStorage.preferences_pb" />
+</full-backup-content>

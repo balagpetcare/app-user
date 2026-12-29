@@ -300,107 +300,45 @@ class _DoctorIconPainter extends CustomPainter {
       color != oldDelegate.color;
 }
 
-class _FarmTab extends StatelessWidget {
-  const _FarmTab({
-    required this.language,
-    required this.onFarms,
-    required this.onAnimals,
-    required this.onFeed,
-  });
-  final AppLanguage language;
-  final VoidCallback onFarms;
-  final VoidCallback onAnimals;
-  final VoidCallback onFeed;
+class _ShopTab extends StatefulWidget {
+  const _ShopTab({required this.controller});
+
+  final AppController controller;
 
   @override
-  Widget build(BuildContext context) {
-    String copy(String bn, String en) => _authCopy(language, bn, en);
-    final scheme = Theme.of(context).colorScheme;
-    return _DashboardScroll(
-      children: [
-        Text(
-          T.of(language, 'farm'),
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          copy(
-            'খামার, প্রাণী ও খাবারের তথ্য পরিচালনা করুন।',
-            'Manage your farms, animals and feeding.',
-          ),
-        ),
-        const SizedBox(height: 20),
-        _DashboardPanel(
-          child: Column(
-            children: [
-              _DashboardAction(
-                icon: Icons.agriculture_outlined,
-                title: T.of(language, 'farm'),
-                subtitle: copy(
-                  'খামার যোগ ও পরিচালনা করুন',
-                  'Add and manage farms',
-                ),
-                onTap: onFarms,
-              ),
-              Divider(height: 24, color: scheme.outlineVariant),
-              _DashboardAction(
-                icon: Icons.pets_outlined,
-                title: T.of(language, 'animals'),
-                subtitle: copy(
-                  'প্রাণী নিবন্ধন ও দেখুন',
-                  'Register and view animals',
-                ),
-                onTap: onAnimals,
-              ),
-              Divider(height: 24, color: scheme.outlineVariant),
-              _DashboardAction(
-                icon: Icons.grass_outlined,
-                title: copy('খাদ্য ও রেশন', 'Feed and rations'),
-                subtitle: copy(
-                  'খাদ্য তালিকা ও দৈনিক ফিডিং',
-                  'Feed lists and daily feeding',
-                ),
-                onTap: onFeed,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  State<_ShopTab> createState() => _ShopTabState();
 }
 
-class _ShopTab extends StatelessWidget {
-  const _ShopTab({required this.language});
-  final AppLanguage language;
+class _ShopTabState extends State<_ShopTab> {
+  late final Future<ShopCart> _cart = _openCart();
+
+  /// The cart is read once, from this phone; the tab can rebuild without touching the disk again.
+  Future<ShopCart> _openCart() async {
+    final preferences = await SharedPreferences.getInstance();
+    final cart = ShopCart(preferences);
+    await cart.load();
+    return cart;
+  }
 
   @override
-  Widget build(BuildContext context) => _DashboardScroll(
-    children: [
-      Text(
-        T.of(language, 'shopTab'),
-        style: Theme.of(context).textTheme.headlineSmall,
-      ),
-      const SizedBox(height: 16),
-      _DashboardPanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.storefront_outlined,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _authCopy(
-                language,
-                'দোকানের পণ্য তালিকা এখনো যুক্ত হয়নি।',
-                'The shop catalog is not connected yet.',
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => FutureBuilder<ShopCart>(
+    future: _cart,
+    builder: (context, snapshot) {
+      final cart = snapshot.data;
+      if (cart == null) {
+        return const Scaffold(body: ShopSkeletonPage());
+      }
+      return AnimatedBuilder(
+        animation: widget.controller,
+        builder: (context, _) => ShopScope(
+          session: ShopSession(
+            source: ShopApi(widget.controller.authApi),
+            app: widget.controller,
+            cart: cart,
+          ),
+          child: const ShopHomePage(),
         ),
-      ),
-    ],
+      );
+    },
   );
 }

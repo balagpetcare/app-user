@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S02 All departments</title>
+<style>
+@font-face { font-family: 'Noto Sans Bengali'; src: url('assets/NotoSansBengali.ttf'); font-weight: 100 900; }
+body { margin: 0; }
+#app { width: 390px; margin: 0 auto; }
+button { cursor: pointer; }
+a { color: #087F5B; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="screen">
+<div style="width: 390px; min-height: 1130px; background: #F7FAF8; font-family: 'Noto Sans Bengali', sans-serif; color: #16231D; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="height: 60px; padding: 0 8px 0 4px; background: #ffffff; border-bottom: 1px solid #DDE6E1; display: flex; align-items: center; gap: 4px"><a href="S01-shop-home.html" aria-label="ফিরে যান" style="width: 48px; height: 48px; color: #16231D; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; flex: 1; min-width: 0; font-size: 18px; line-height: 1.4; font-weight: 700">সব বিভাগ</h1><a href="S12-cart.html" aria-label="ঝুড়ি, ৩টি পণ্য" style="position: relative; width: 48px; height: 48px; color: #087F5B; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 9h18l-2 11H5zM8 9l3-6M16 9l-3-6"></path></svg><span style="position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; border-radius: 10px; background: #EABF42; color: #2B2100; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center">৩</span></a></header>
+<a href="S04-shop-search.html" style="margin: 12px 16px; height: 50px; border-radius: 14px; background: #ffffff; border: 1px solid #C5D3CC; display: flex; align-items: center; gap: 10px; padding: 0 14px; color: #52635B"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="11" cy="11" r="7"></circle><path d="M16 16l5 5"></path></svg>বিভাগ বা পণ্যের নাম</a>
+<div style="display: flex; flex: 1; border-top: 1px solid #DDE6E1"><div style="width: 118px; flex: none; background: #EDF3F0"><sc-for list="{{rail}}" as="r" hint-placeholder-count="12"><button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="width: 100%; min-height: 74px; border: 0; border-bottom: 1px solid #DDE6E1; background: {{r.bg}}; color: {{r.fg}}; font: inherit; font-size: 14px; line-height: 1.35; font-weight: 600; padding: 8px 8px; text-align: left">{{r.name}}</button></sc-for></div>
+<div style="flex: 1; min-width: 0; background: #ffffff; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px"><div style="background: #E8F2ED; border-radius: 14px 14px 0 0; display: flex; justify-content: center; padding-top: 12px"><dc-import name="Pack" kind="{{cur.kind}}" c="{{cur.c}}" d="{{cur.d}}" s="96" hint-size="96px,96px"></dc-import></div><div style="margin-top: -10px"><div style="height: 8px; background: #B98B54; border-bottom: 3px solid #94693A"></div></div><h2 style="margin: 0; font-size: 18px; line-height: 1.4; font-weight: 700; margin-top: 4px">{{cur.name}}</h2>
+<sc-for list="{{subs}}" as="u" hint-placeholder-count="6"><a href="S05-product-list.html" style="min-height: 50px; border-bottom: 1px solid #E6EDE9; display: flex; align-items: center; justify-content: space-between; color: #16231D; font-weight: 500">{{u}}<span style="color: #7A8A82; display: flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M9 5l7 7-7 7"></path></svg></span></a></sc-for>
+<a href="S05-product-list.html" style="height: 52px; border-radius: 14px; border: 2px solid #087F5B; box-sizing: border-box; background: #ffffff; color: #087F5B; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; font-size: 15px; margin-top: 8px">এই বিভাগের সব পণ্য</a></div></div><div style="margin-top: auto"><dc-import name="Nav" on="shop" hint-size="390px,84px"></dc-import></div>
+</div>
+</template>
+<script src="assets/runtime.js"></script>
+<script src="assets/parts.js"></script>
+<script>
+// Sample data and behaviour of this screen. Names, prices and numbers here are samples.
+const bn = (n) => Number(n).toLocaleString('bn-BD');
+class Component extends DCLogic {
+state = { i: 0 };
+renderVals() { const deps = [{ name: 'ওষুধ', kind: 'box', c: '#2F6FB0', d: '#1F4E8C' }, { name: 'ভিটামিন ও মিনারেল', kind: 'bottle', c: '#087F5B', d: '#064E3B' }, { name: 'গবাদি পশুর খাদ্য', kind: 'sack', c: '#087F5B', d: '#064E3B' }, { name: 'মুরগি-হাঁসের খাদ্য', kind: 'sack', c: '#D9762B', d: '#A9541A' }, { name: 'পোষা প্রাণীর খাবার', kind: 'bag', c: '#D9762B', d: '#A9541A' }, { name: 'মুরগির খামারের সরঞ্জাম', kind: 'feeder', c: '#B23A48', d: '#82242F' }, { name: 'ডেইরির সরঞ্জাম', kind: 'can', c: '#2F6FB0', d: '#1F4E8C' }, { name: 'জীবাণুনাশক ও পরিষ্কার', kind: 'spray', c: '#2F6FB0', d: '#1F4E8C' }, { name: 'চিকিৎসার সরঞ্জাম', kind: 'syringe', c: '#087F5B', d: '#064E3B' }, { name: 'লোম ও ত্বকের যত্ন', kind: 'brush', c: '#2F6FB0', d: '#1F4E8C' }, { name: 'কলার, বেল্ট ও দড়ি', kind: 'collar', c: '#B23A48', d: '#82242F' }, { name: 'খেলনা', kind: 'ball', c: '#D9762B', d: '#A9541A' }]; const S = {"ওষুধ": ["কৃমিনাশক", "অ্যান্টিবায়োটিক", "ব্যথা ও জ্বর", "হজমের ওষুধ", "চর্মরোগ", "টিকা"], "ভিটামিন ও মিনারেল": ["ক্যালসিয়াম", "মিনারেল মিক্স", "ভিটামিন", "লিভার টনিক", "ইলেক্ট্রোলাইট"], "গবাদি পশুর খাদ্য": ["দানাদার খাদ্য", "ভুসি ও খৈল", "বাছুরের খাদ্য", "ফিড অ্যাডিটিভ"], "মুরগি-হাঁসের খাদ্য": ["ব্রয়লার", "লেয়ার", "সোনালি", "হাঁস", "কবুতর ও কোয়েল"], "পোষা প্রাণীর খাবার": ["বিড়ালের শুকনো খাবার", "বিড়ালের ভেজা খাবার", "কুকুরের খাবার", "পাখির খাবার", "খরগোশের খাবার"], "মুরগির খামারের সরঞ্জাম": ["খাবারের পাত্র", "পানির পাত্র", "ব্রুডার", "ডিমের ট্রে"], "ডেইরির সরঞ্জাম": ["দুধের ক্যান", "দুধ দোহনের যন্ত্র", "ঘাস কাটার যন্ত্র", "ম্যাট"], "জীবাণুনাশক ও পরিষ্কার": ["জীবাণুনাশক", "মাছি দমন", "শ্যাম্পু ও সাবান", "লিটার"], "চিকিৎসার সরঞ্জাম": ["সিরিঞ্জ ও সুই", "থার্মোমিটার", "গ্লাভস", "ব্যান্ডেজ"], "লোম ও ত্বকের যত্ন": ["ব্রাশ", "নখ কাটার", "তেল ও ক্রিম"], "কলার, বেল্ট ও দড়ি": ["কলার", "বেল্ট", "দড়ি", "কানের ট্যাগ"], "খেলনা": ["বিড়ালের খেলনা", "কুকুরের খেলনা", "পাখির খেলনা"]};
+const i = this.state.i; return { cur: deps[i], subs: S[deps[i].name], rail: deps.map((d, j) => ({ name: d.name, on: i === j, bg: i === j ? '#ffffff' : 'transparent', fg: i === j ? '#087F5B' : '#3A4A43', pick: () => this.setState({ i: j }) })) }; }
+}
+DC.mount(Component);
+</script>
+</body>
+</html>
